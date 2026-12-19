@@ -54,7 +54,7 @@ final class RendererLifecycleTest {
         assertEquals(List.of(3, 2, 1), closed);
         assertEquals(RendererLifecycle.State.FAILED, lifecycle.state());
         assertNotNull(failure.getCause());
-        assertEquals(1, failure.getCause().getSuppressed().length == 0 ? 0 : 1);
+        assertEquals("resource two failed", failure.getCause().getMessage());
     }
 
     @Test
