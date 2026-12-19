@@ -3,9 +3,13 @@ package at.redi2go.photonics.client.render;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import java.util.Objects;
+import net.irisshaders.iris.backend.ComputePipeline;
 import net.irisshaders.iris.backend.IrisImage;
 import net.irisshaders.iris.backend.RenderBackend;
 import net.irisshaders.iris.gl.texture.TextureType;
+import net.irisshaders.iris.pipeline.transform.PatchedShader;
+import net.irisshaders.iris.samplers.ProgramSamplers;
+import net.irisshaders.iris.uniforms.buffer.DrawUniforms;
 
 /**
  * Allocates only Photonics-owned GPU resources through Iris' active backend.
@@ -74,6 +78,34 @@ public final class IrisGpuResourceAllocator {
         }
         lifecycle.own(() -> buffer.close());
         return buffer;
+    }
+
+    public ComputePipeline createComputePipeline(
+        String name,
+        PatchedShader source,
+        ProgramSamplers resources,
+        DrawUniforms uniforms
+    ) {
+        requireName(name);
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(resources, "resources");
+        Objects.requireNonNull(uniforms, "uniforms");
+        lifecycle.assertCanOwnResources();
+
+        ComputePipeline pipeline;
+        try {
+            pipeline = Objects.requireNonNull(
+                backend.createComputePipeline(name, source, resources, uniforms),
+                "Iris backend returned a null compute pipeline"
+            );
+        } catch (RuntimeException | Error failure) {
+            lifecycle.fail(failure);
+            throw failure;
+        }
+
+        return lifecycle.own(new IrisComputePipelineHandle(
+            pipeline, lifecycle, lifecycle.generation()
+        ));
     }
 
     private static void requireName(String name) {
