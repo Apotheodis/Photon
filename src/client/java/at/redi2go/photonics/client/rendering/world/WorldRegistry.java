@@ -74,7 +74,7 @@ public final class WorldRegistry implements AutoCloseable {
 
         int chunkX = Math.floorDiv(chunk.getPos().getMinBlockX(), 16);
         int chunkZ = Math.floorDiv(chunk.getPos().getMinBlockZ(), 16);
-        int minSection = Math.floorDiv(level.getMinBuildHeight(), 16);
+        int minSection = Math.floorDiv(level.getMinY(), 16);
         LevelChunkSection[] sections = chunk.getSections();
 
         for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
@@ -158,9 +158,9 @@ public final class WorldRegistry implements AutoCloseable {
 
     public synchronized void onChunkUnload(Level level, LevelChunk chunk) {
         if (closed || chunk == null) return;
-        int chunkX = chunk.getPos().x;
-        int chunkZ = chunk.getPos().z;
-        int minSection = level == null ? 0 : Math.floorDiv(level.getMinBuildHeight(), 16);
+        int chunkX = Math.floorDiv(chunk.getPos().getMinBlockX(), 16);
+        int chunkZ = Math.floorDiv(chunk.getPos().getMinBlockZ(), 16);
+        int minSection = level == null ? 0 : Math.floorDiv(level.getMinY(), 16);
         LevelChunkSection[] sections = chunk.getSections();
         for (int i = 0; i < sections.length; i++) {
             int sectionY = minSection + i;
