@@ -38,6 +38,7 @@ public final class PChunk implements MemoryOwner {
             throw new IllegalArgumentException("Sky brightness must be -1 or in [0, 15]");
         }
 
+        if (schematic.getState() != Schematic.UNINITIALIZED) schematic.reset();
         int voxelIndex = Schematic.toSchematicIndex(x, y, z);
         PBlock previous = blockAt[voxelIndex];
         int value = 0;
