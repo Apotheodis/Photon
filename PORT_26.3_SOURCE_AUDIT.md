@@ -201,3 +201,10 @@ The registry uses a fixed 4,096-section buffer and skips further sections after 
 5. Port vanilla baked-model voxelization and validate custom VOX resource reload.
 6. Compile voxel/GI shaders, then validate ReSTIR GI, temporal/spatial reuse, and SVGF.
 7. Launch separate OpenGL and Vulkan clients and verify world transitions, chunk updates/unloads, buffer teardown, and shader-pack reload before release.
+
+
+## PR #43 — LevelChunk single-block updates (current branch)
+
+A client-only `LevelChunkBlockUpdateMixin` injects at the return of Minecraft 26.3 `LevelChunk.setBlockState(BlockPos, BlockState, int)`. When the call reports a successful change and the owning level is a ClientLevel, it forwards the new state to `WorldRegistry.onBlockUpdate`. The mixin is registered in `photonics.client.mixins.json`.
+
+The handler uses the new 26.3 nullable previous-state return contract: a null return means no block-state change and is ignored. Compilation and Mixin metadata validation are required before merge; actual injection application and live chunk updates still require a client launch.
