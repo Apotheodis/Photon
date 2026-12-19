@@ -68,7 +68,8 @@ def transform_text(source: str, mappings):
             member = mappings["method"].get(member_id) or mappings["field"].get(member_id)
             if owner and member:
                 static_imports_to_add.add(f"import static {java_name(owner)}.{member};")
-        elif class_refs:
+                removed_import_lines.add(line)
+        elif class_refs and mappings["class"].get(class_refs[-1]):
             removed_import_lines.add(line)
 
     existing_simple_names = {
@@ -188,7 +189,7 @@ def transform_tree(source_dir: Path, mapping_csv: Path, output_dir: Path):
         "> This output is a mechanically renamed 1.21.11 source baseline. It is not a Minecraft 26.3 port and has not been compiled.",
         "",
         f"- Java files transformed: {len(files)}",
-        f"- Unique class identifiers found: {totals['class_tokens']}",
+        f"- File-level unique class identifiers: {totals['class_tokens']}",
         f"- Unique method identifiers found: {totals['method_tokens']}",
         f"- Unique field identifiers found: {totals['field_tokens']}",
         f"- Class identifier occurrences mapped: {totals['mapped_class_tokens']}",
