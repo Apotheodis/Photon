@@ -90,7 +90,7 @@ final class LightDefinitionAdapterTest {
                 .parseReader(new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8))
                 .getAsJsonObject();
             assertTrue(root.getAsJsonObject("defines").getAsJsonObject("colors").size() >= 20);
-            assertTrue(root.getAsJsonObject("lights").size() >= 10);
+            assertTrue(root.getAsJsonObject("lights").getAsJsonObject("minecraft").getAsJsonObject("overrides").size() >= 10);
             assertTrue(root.getAsJsonArray("voxelized_blocks").size() >= 10);
         }
     }
