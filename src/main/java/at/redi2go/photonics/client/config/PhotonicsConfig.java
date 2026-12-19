@@ -1,9 +1,14 @@
 package at.redi2go.photonics.client.config;
 
 import at.redi2go.photonics.client.Photonics;
+import at.redi2go.photonics.client.config.lights.LightDefines;
+import at.redi2go.photonics.client.config.lights.color.LightColor;
+import at.redi2go.photonics.client.config.lights.falloff.LightFalloff;
+import at.redi2go.photonics.client.config.lights.intensity.LightIntensity;
+import at.redi2go.photonics.client.config.lights.radius.LightRadius;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonObject;
+import com.google.gson.FieldNamingPolicy;
 import com.google.gson.annotations.SerializedName;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -16,6 +21,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -25,8 +31,13 @@ import java.util.Set;
  * its block-state predicate and variable-reference semantics have been
  * migrated. This prevents a partial port from silently discarding user data.</p>
  */
-public final class PhotonicsConfig {
+public final class PhotonicsConfig implements Variable.Owner {
     private static final Gson GSON = new GsonBuilder()
+        .registerTypeAdapter(LightColor.class, new LightColor.Adapter())
+        .registerTypeAdapter(LightIntensity.class, new LightIntensity.Adapter())
+        .registerTypeAdapter(LightRadius.class, new LightRadius.Adapter())
+        .registerTypeAdapter(LightFalloff.class, new LightFalloff.Adapter())
+        .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
         .setPrettyPrinting()
         .disableHtmlEscaping()
         .create();
@@ -46,10 +57,12 @@ public final class PhotonicsConfig {
     public Map<String, Boolean> raytracedLights = new LinkedHashMap<>();
 
     /** Named color/intensity/radius/falloff definitions from the original schema. */
-    public JsonObject defines = new JsonObject();
+    public LightDefines defines = new LightDefines();
 
     /** Hierarchical block-light definitions; preserved losslessly during this phase. */
-    public JsonObject lights = new JsonObject();
+    public com.google.gson.JsonObject lights = new com.google.gson.JsonObject();
+
+    private transient int revision;
 
     private PhotonicsConfig() {
     }
@@ -76,6 +89,8 @@ public final class PhotonicsConfig {
                     throw new IOException("Configuration root must be a JSON object");
                 }
                 loaded.normalize();
+                loaded.revision = instance.revision + 1;
+                loaded.defines.setOwner(loaded);
                 instance = loaded;
             }
 
@@ -148,11 +163,21 @@ public final class PhotonicsConfig {
             raytracedLights = new LinkedHashMap<>();
         }
         if (defines == null) {
-            defines = new JsonObject();
+            defines = new LightDefines();
         }
         if (lights == null) {
-            lights = new JsonObject();
+            lights = new com.google.gson.JsonObject();
         }
+    }
+
+    @Override
+    public int mod() {
+        return revision;
+    }
+
+    @Override
+    public <T> Optional<T> getValue(Variable.Type<T> type, String name) {
+        return defines.getValue(type, name);
     }
 
     public static boolean isMultiThreadingEnabled() {
