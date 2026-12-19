@@ -2,18 +2,31 @@ package at.redi2go.photonics.client.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import at.redi2go.photonics.client.Photonics;
+import at.redi2go.photonics.client.rendering.world.BlockRegistry;
+import at.redi2go.photonics.client.rendering.world.LightBinningSettings;
+import at.redi2go.photonics.client.rendering.world.LightRegistry;
+import at.redi2go.photonics.client.rendering.world.PBlock;
 import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.backend.RenderBackend;
 
 /**
- * Attaches the lifecycle controller to Iris world-pipeline creation and
- * destruction. This currently validates capabilities only; no render passes
- * or Photonics compute programs are registered yet.
+ * Owns Photonics block/light registries for the lifetime of an Iris pipeline.
+ * No Photonics render or compute pass is registered yet.
  */
 public final class PhotonicsRenderer {
+    private static final int MAX_LIGHTS = 4096;
+    private static final int MAX_LIGHTS_PER_NODE = 16;
+    private static final int LIGHT_NODE_SIZE = 8;
+    private static final int LIGHT_WORLD_SIZE = 512;
+    private static final int BLOCK_TABLE_CAPACITY = 8192;
+
     private static final RendererLifecycle LIFECYCLE =
         new RendererLifecycle(RenderSystem::isOnRenderThread);
 
     private static boolean pipelineAttempted;
+    private static IrisGpuResourceAllocator allocator;
+    private static LightRegistry lightRegistry;
+    private static BlockRegistry blockRegistry;
 
     private PhotonicsRenderer() {
     }
@@ -29,15 +42,53 @@ public final class PhotonicsRenderer {
             RendererLifecycle.Capabilities capabilities = IrisBackendCapabilities.probe(LIFECYCLE);
             long generation = LIFECYCLE.begin(capabilities);
             LIFECYCLE.activate();
+
+            RenderBackend backend = Iris.getRenderBackend();
+            allocator = new IrisGpuResourceAllocator(backend, LIFECYCLE);
+
+            lightRegistry = LIFECYCLE.own(new LightRegistry(
+                allocator,
+                MAX_LIGHTS,
+                new LightBinningSettings(
+                    MAX_LIGHTS_PER_NODE,
+                    LIGHT_NODE_SIZE,
+                    LIGHT_WORLD_SIZE
+                )
+            ));
+
+            IrisMemoryManager blockMemory = allocator.createMemoryManager(
+                "photonics:block_table",
+                Math.multiplyExact(BLOCK_TABLE_CAPACITY, PBlock.BYTE_SIZE)
+            );
+            blockRegistry = LIFECYCLE.own(new BlockRegistry(
+                blockMemory.memory(),
+                lightRegistry::registerBlockState,
+                false
+            ));
+            lightRegistry.setBlockRegistry(blockRegistry);
+
             Photonics.info(
-                "Iris {} backend passed Photonics GPU capability checks; renderer lifecycle generation {} is armed. "
-                    + "No Photonics render passes are active yet.",
+                "Iris {} backend passed Photonics GPU capability checks; registry generation {} is initialized "
+                    + "(block table {}, max lights {}, spatial bins enabled). No Photonics render passes are active yet.",
                 capabilities.backend(),
-                generation
+                generation,
+                BLOCK_TABLE_CAPACITY,
+                MAX_LIGHTS
             );
         } catch (RuntimeException | Error failure) {
+            if (LIFECYCLE.state() == RendererLifecycle.State.INITIALIZING
+                || LIFECYCLE.state() == RendererLifecycle.State.ACTIVE) {
+                try {
+                    LIFECYCLE.fail(failure);
+                } catch (RuntimeException cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
+            allocator = null;
+            lightRegistry = null;
+            blockRegistry = null;
             Photonics.warn(
-                "Photonics rendering remains disabled for this Iris pipeline: {}",
+                "Photonics registries remain disabled for this Iris pipeline: {}",
                 failure.getMessage()
             );
         }
@@ -46,18 +97,34 @@ public final class PhotonicsRenderer {
     public static void onPipelineDestroy() {
         LIFECYCLE.assertRenderThreadAccess();
         pipelineAttempted = false;
-        if (LIFECYCLE.state() == RendererLifecycle.State.INACTIVE) {
-            return;
-        }
-
         try {
             LIFECYCLE.close();
         } catch (RuntimeException failure) {
             Photonics.error("Could not fully dispose the Photonics renderer lifecycle", failure);
+        } finally {
+            allocator = null;
+            lightRegistry = null;
+            blockRegistry = null;
         }
     }
 
     public static void onClientStopping() {
         onPipelineDestroy();
+    }
+
+    public static RendererLifecycle lifecycle() {
+        return LIFECYCLE;
+    }
+
+    public static IrisGpuResourceAllocator allocator() {
+        return allocator;
+    }
+
+    public static LightRegistry lightRegistry() {
+        return lightRegistry;
+    }
+
+    public static BlockRegistry blockRegistry() {
+        return blockRegistry;
     }
 }
