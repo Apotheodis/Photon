@@ -1,8 +1,8 @@
 # Photonics — Minecraft 26.3 port
 
-**Status: build scaffold only; not a functional Photonics port.**
+**Status: partial configuration foundation; not a functional Photonics port.**
 
-This branch establishes the official Minecraft 26.3 Fabric no-remap build baseline. It does not yet include the recovered Photonics renderer, mixins, voxel passes, ReSTIR GI, temporal/spatial reuse, or denoising implementation.
+The project establishes the Minecraft 26.3 Fabric no-remap build baseline and now includes the first configuration migration layer: startup loading, default-file creation, null-safe normalization, and atomic save support. Hierarchical light definitions are retained as JSON but are not yet interpreted into block predicates or runtime lights. The recovered renderer, mixins, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising implementation are not active.
 
 ## Toolchain
 
@@ -31,7 +31,7 @@ The CI workflow performs the same build and verifies the generated JAR metadata.
 
 ## Porting boundary
 
-The entrypoint classes in this scaffold are temporary no-op bootstraps. They intentionally do not pretend that the original Photonics implementation is working. The next work is to integrate the recovered source as a migration reference, replace intermediary names and obsolete Minecraft APIs, then port and test Iris/Sodium mixins one subsystem at a time.
+The common entrypoint now loads the 26.3 configuration foundation. The client entrypoint still does not activate rendering. The configuration schema currently preserves defines and lights as structured JSON to avoid data loss while the 1.21.11 variable and block-predicate semantics are migrated. The next work is to port typed light definitions and block-state predicates, then connect configuration reloads and providers to runtime light registration. Iris/Sodium hooks remain a later, separately validated phase.
 
 See [PORT_26.3_SOURCE_AUDIT.md](PORT_26.3_SOURCE_AUDIT.md) for source-recovery findings and verified artifact details.
 

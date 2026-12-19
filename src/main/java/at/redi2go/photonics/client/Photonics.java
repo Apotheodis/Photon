@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client;
 
 import java.nio.file.Path;
+import at.redi2go.photonics.client.config.PhotonicsConfig;
 import java.util.Objects;
 import java.util.function.Consumer;
 import net.fabricmc.api.ModInitializer;
@@ -38,6 +39,10 @@ public final class Photonics implements ModInitializer {
 
         VERSION = container.getMetadata().getVersion();
         MOD_VERSION = VERSION.getFriendlyString();
+
+        if (!PhotonicsConfig.reloadConfig()) {
+            LOGGER.warn("Photonics started with default in-memory configuration; inspect the config error above.");
+        }
 
         LOGGER.info("Initialized Photonics {} bootstrap for Minecraft 26.3.", MOD_VERSION);
     }
