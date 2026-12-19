@@ -93,3 +93,14 @@ The source repository contains a port authorization document that requires clear
 - Compile, launch, Iris/Sodium integration, and in-game rendering tests: pending.
 
 No claim of a successful 26.3 source build or runtime test is made by this audit.
+
+
+## Additional validation of the source reference
+
+The latest 1.20.1 source commit (`d98d8345f572911c326713a167919524dc165bb9`) has a completed GitHub Actions build run (`50463982659`) with a successful Gradle `build` task and a 599,209-byte `photonics-forge-1.20.1` artifact. This validates Java compilation and packaging for the Forge 1.20.1 target only; it does not validate 26.3 or in-game behavior.
+
+The successful build emitted 10 compiler warnings. The most important is:
+
+- `ProgramIdMixin.java:20`: Mixin annotation processing could not find the target for the `@Shadow` field `$VALUES` in `net.irisshaders.iris.shaderpack.loading.ProgramId`.
+
+The remaining warnings concern deprecated Minecraft `ResourceLocation` constructors and the Forge `ModLoadingContext.get()` call. The missing-shadow warning must be investigated against the actual runtime Iris/Oculus class before treating the older port as runtime-clean. The 26.3 binary does include a `ProgramIdMixin` class, but its bytecode and mixin configuration have not yet been decompiled, so its exact 26.3 implementation is still unverified.
