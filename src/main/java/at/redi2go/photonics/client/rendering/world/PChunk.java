@@ -143,6 +143,10 @@ public final class PChunk implements MemoryOwner {
         return blocks.getInt(block);
     }
 
+    public synchronized boolean isEmpty() {
+        return blocks.isEmpty();
+    }
+
     @Override public int getSize() { return VOXEL_COUNT * Integer.BYTES; }
 
     @Override
