@@ -44,7 +44,7 @@ public record RgbColor(int packedColor) implements LightColor {
         if (reader.canRead()) {
             throw new IllegalArgumentException("Unexpected trailing RGB color input");
         }
-        return new RgbColor(Math.round(red * 255), Math.round(green * 255), Math.round(blue * 255));
+        return new RgbColor((int) (red * 255.0F), (int) (green * 255.0F), (int) (blue * 255.0F));
     }
 
     private static float readChannel(StringReader reader) throws CommandSyntaxException {
