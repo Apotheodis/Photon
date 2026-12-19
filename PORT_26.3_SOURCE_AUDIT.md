@@ -288,3 +288,14 @@ initialized. This will distinguish "Iris created a world pipeline" from
 "Photonics' Iris begin-render hook actually initialized its resources". If
 the Vulkan pipeline does not call the current IrisRenderingPipeline mixin,
 the test will fail and guide a backend-specific lifecycle hook migration.
+
+
+The first Vulkan lifecycle assertion successfully reached the vanilla pipeline
+hook but exposed a real allocation defect: the 8,192-entry PBlock table was
+134,283,264 bytes, 65,536 bytes above llvmpipe's 134,217,728-byte
+`maxStorageBufferRange`. The allocator now queries the active OpenGL
+`GL_MAX_SHADER_STORAGE_BLOCK_SIZE` or Vulkan
+`maxStorageBufferRange`, then clamps block-table and chunk-section capacities
+to the device limit. A pure capacity helper has unit tests for 128 MiB and
+64 MiB device limits. The client runtime test will verify that the adjusted
+registries initialize and the lifecycle reaches ACTIVE.
