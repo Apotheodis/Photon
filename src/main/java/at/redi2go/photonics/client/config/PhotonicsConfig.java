@@ -2,15 +2,19 @@ package at.redi2go.photonics.client.config;
 
 import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.config.adapter.BlockAdapter;
+import at.redi2go.photonics.client.config.lights.BlockLightInfo;
 import at.redi2go.photonics.client.config.lights.LightDefines;
+import at.redi2go.photonics.client.config.lights.LightGroup;
+import at.redi2go.photonics.client.config.lights.LightList;
+import at.redi2go.photonics.client.config.lights.LightsProvider;
 import at.redi2go.photonics.client.config.lights.block.LightBlock;
 import at.redi2go.photonics.client.config.lights.color.LightColor;
 import at.redi2go.photonics.client.config.lights.falloff.LightFalloff;
 import at.redi2go.photonics.client.config.lights.intensity.LightIntensity;
 import at.redi2go.photonics.client.config.lights.radius.LightRadius;
+import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.FieldNamingPolicy;
 import com.google.gson.annotations.SerializedName;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -23,17 +27,14 @@ import java.nio.file.StandardOpenOption;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import net.minecraft.world.level.block.Block;
 
-/**
- * Persistent configuration foundation for the Minecraft 26.3 port.
- *
- * <p>Named color, intensity, radius, and falloff definitions are decoded into
- * typed values. Hierarchical light groups remain structured JSON until their
- * block-state predicate semantics have been migrated.</p>
- */
+/** Configuration persistence, named-value resolution, and light-list assembly. */
 public final class PhotonicsConfig implements Variable.Owner {
     private static final Gson GSON = new GsonBuilder()
         .registerTypeAdapter(LightColor.class, new LightColor.Adapter())
@@ -47,7 +48,24 @@ public final class PhotonicsConfig implements Variable.Owner {
         .disableHtmlEscaping()
         .create();
 
-    private static volatile PhotonicsConfig instance = defaults();
+    private static volatile PhotonicsConfig instance = new PhotonicsConfig();
+    private static volatile LightList lightList = new LightList();
+    private static final Set<LightsProvider> LIGHTS_PROVIDERS = new LinkedHashSet<>();
+    private static final Set<Observer<?>> OBSERVERS = new LinkedHashSet<>();
+
+    static {
+        LIGHTS_PROVIDERS.add(new LightsProvider() {
+            @Override
+            public void registerLights(LightList destination) {
+                for (LightGroup group : instance.lights.values()) {
+                    group.recordLights(instance, destination, instance.raytracedLights, 0);
+                }
+            }
+
+            @Override public void registerChangeListener(Runnable listener) { }
+            @Override public void clearListeners() { }
+        });
+    }
 
     @SerializedName("multi_threading_enabled")
     public boolean multiThreadingEnabled = true;
@@ -56,24 +74,17 @@ public final class PhotonicsConfig implements Variable.Owner {
     public boolean enableVoxelizedBlocks = true;
 
     @SerializedName("voxelized_blocks")
-    public Set<String> voxelizedBlocks = new LinkedHashSet<>();
+    public Set<Block> voxelizedBlocks = new LinkedHashSet<>();
 
     @SerializedName("raytraced_lights")
-    public Map<String, Boolean> raytracedLights = new LinkedHashMap<>();
+    public Map<Block, Boolean> raytracedLights = new LinkedHashMap<>();
 
-    /** Named color/intensity/radius/falloff definitions from the original schema. */
     public LightDefines defines = new LightDefines();
-
-    /** Hierarchical block-light definitions; preserved losslessly during this phase. */
-    public com.google.gson.JsonObject lights = new com.google.gson.JsonObject();
+    public LinkedHashMap<String, LightGroup> lights = new LinkedHashMap<>();
 
     private transient int revision;
 
     private PhotonicsConfig() {
-    }
-
-    private static PhotonicsConfig defaults() {
-        return new PhotonicsConfig();
     }
 
     public static PhotonicsConfig getInstance() {
@@ -84,21 +95,19 @@ public final class PhotonicsConfig implements Variable.Owner {
         Path path = Photonics.CONFIG_PATH;
         try {
             Files.createDirectories(path.getParent());
-            if (Files.notExists(path)) {
-                copyDefaultConfig(path);
-            }
+            if (Files.notExists(path)) copyDefaultConfig(path);
 
+            PhotonicsConfig loaded;
             try (BufferedReader reader = Files.newBufferedReader(path)) {
-                PhotonicsConfig loaded = GSON.fromJson(reader, PhotonicsConfig.class);
-                if (loaded == null) {
-                    throw new IOException("Configuration root must be a JSON object");
-                }
-                loaded.normalize();
-                loaded.revision = instance.revision + 1;
-                loaded.defines.setOwner(loaded);
-                instance = loaded;
+                loaded = GSON.fromJson(reader, PhotonicsConfig.class);
             }
+            if (loaded == null) throw new IOException("Configuration root must be a JSON object");
 
+            loaded.normalize();
+            loaded.revision = instance.revision + 1;
+            loaded.defines.setOwner(loaded);
+            instance = loaded;
+            onChangedInternal();
             Photonics.info("Loaded Photonics configuration from {}", path);
             return true;
         } catch (Exception exception) {
@@ -114,13 +123,10 @@ public final class PhotonicsConfig implements Variable.Owner {
             Files.createDirectories(path.getParent());
             temporary = Files.createTempFile(path.getParent(), "photonics-", ".json.tmp");
             try (var writer = Files.newBufferedWriter(
-                temporary,
-                StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE
+                temporary, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE
             )) {
                 GSON.toJson(instance, writer);
             }
-
             try {
                 Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ignored) {
@@ -134,7 +140,7 @@ public final class PhotonicsConfig implements Variable.Owner {
                 try {
                     Files.deleteIfExists(temporary);
                 } catch (IOException ignored) {
-                    // The primary save result is more useful than a cleanup failure.
+                    // Preserve the original save error if cleanup also fails.
                 }
             }
         }
@@ -161,18 +167,10 @@ public final class PhotonicsConfig implements Variable.Owner {
     }
 
     private void normalize() {
-        if (voxelizedBlocks == null) {
-            voxelizedBlocks = new LinkedHashSet<>();
-        }
-        if (raytracedLights == null) {
-            raytracedLights = new LinkedHashMap<>();
-        }
-        if (defines == null) {
-            defines = new LightDefines();
-        }
-        if (lights == null) {
-            lights = new com.google.gson.JsonObject();
-        }
+        if (voxelizedBlocks == null) voxelizedBlocks = new LinkedHashSet<>();
+        if (raytracedLights == null) raytracedLights = new LinkedHashMap<>();
+        if (defines == null) defines = new LightDefines();
+        if (lights == null) lights = new LinkedHashMap<>();
     }
 
     @Override
@@ -193,6 +191,10 @@ public final class PhotonicsConfig implements Variable.Owner {
         instance.multiThreadingEnabled = enabled;
     }
 
+    public static LightList getLightList() {
+        return lightList;
+    }
+
     public static boolean isVoxelizedBlocksEnabled() {
         return instance.enableVoxelizedBlocks;
     }
@@ -201,11 +203,109 @@ public final class PhotonicsConfig implements Variable.Owner {
         instance.enableVoxelizedBlocks = enabled;
     }
 
-    public static Set<String> getVoxelizedBlocks() {
+    public static Set<Block> getVoxelizedBlocks() {
         return instance.voxelizedBlocks;
     }
 
-    public static Map<String, Boolean> getTracedOverrides() {
+    public static boolean isVoxelized(Block block) {
+        return instance.voxelizedBlocks.contains(block);
+    }
+
+    public static void setVoxelized(Block block, boolean enabled) {
+        if (enabled) instance.voxelizedBlocks.add(block);
+        else instance.voxelizedBlocks.remove(block);
+    }
+
+    public static Map<Block, Boolean> getTracedOverrides() {
         return instance.raytracedLights;
+    }
+
+    public static synchronized void registerLightProvider(LightsProvider provider) {
+        Objects.requireNonNull(provider, "provider");
+        if (LIGHTS_PROVIDERS.add(provider)) {
+            provider.registerChangeListener(PhotonicsConfig::onChangedSafe);
+            onChanged();
+        }
+    }
+
+    public static synchronized void removeLightProvider(LightsProvider provider) {
+        if (LIGHTS_PROVIDERS.remove(provider)) {
+            provider.clearListeners();
+            onChanged();
+        }
+    }
+
+    public static synchronized <T> Observer<T> observe(
+        Function<PhotonicsConfig, T> supplier,
+        Consumer<T> consumer
+    ) {
+        Observer<T> observer = new Observer<>(supplier, consumer);
+        OBSERVERS.add(observer);
+        return observer;
+    }
+
+    private static synchronized void removeObserver(Observer<?> observer) {
+        OBSERVERS.remove(observer);
+    }
+
+    public static synchronized void onChanged() {
+        instance.revision++;
+        instance.defines.setOwner(instance);
+        onChangedInternal();
+    }
+
+    private static void onChangedInternal() {
+        PhotonicsConfig current = instance;
+        LightList rebuilt = new LightList();
+        for (LightsProvider provider : LIGHTS_PROVIDERS) {
+            try {
+                provider.registerLights(rebuilt);
+            } catch (Exception exception) {
+                Photonics.warn("Could not register lights provider", exception);
+            }
+        }
+        rebuilt.sort();
+        lightList = rebuilt;
+
+        for (Observer<?> observer : OBSERVERS) {
+            try {
+                observer.reload(current);
+            } catch (Exception exception) {
+                Photonics.warn("Photonics config observer failed", exception);
+            }
+        }
+    }
+
+    private static void onChangedSafe() {
+        try {
+            onChanged();
+        } catch (Exception exception) {
+            Photonics.error("Could not apply changed Photonics configuration", exception);
+        }
+    }
+
+    public static final class Observer<T> implements PhListener {
+        private static final Object NO_VALUE = new Object();
+        private final Function<PhotonicsConfig, T> supplier;
+        private final Consumer<T> consumer;
+        private Object previousValue = NO_VALUE;
+
+        private Observer(Function<PhotonicsConfig, T> supplier, Consumer<T> consumer) {
+            this.supplier = Objects.requireNonNull(supplier, "supplier");
+            this.consumer = Objects.requireNonNull(consumer, "consumer");
+        }
+
+        private void reload(PhotonicsConfig config) {
+            T next = supplier.apply(config);
+            if (previousValue != next) {
+                previousValue = next;
+                consumer.accept(next);
+            }
+        }
+
+        @Override
+        public void unregister() {
+            removeObserver(this);
+        }
     }
 }
