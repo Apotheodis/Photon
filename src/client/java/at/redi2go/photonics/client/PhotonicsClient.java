@@ -1,6 +1,10 @@
 package at.redi2go.photonics.client;
 
+import at.redi2go.photonics.client.config.PhotonicsConfig;
+import at.redi2go.photonics.client.config.PhotonicsConfigWatcher;
+import java.io.IOException;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -25,12 +29,33 @@ public final class PhotonicsClient implements ClientModInitializer {
                 .setStyle(Style.EMPTY.withColor(ChatFormatting.DARK_GRAY))
         );
 
+    private static volatile PhotonicsConfigWatcher configWatcher;
+
     @Override
     public void onInitializeClient() {
         Photonics.setStatusMessageHandler(PhotonicsClient::sendStatusMessage);
+        startConfigWatcher();
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> stopConfigWatcher());
         Photonics.LOGGER.warn(
             "Photonics client bootstrap initialized; rendering hooks are not active."
         );
+    }
+
+    private static void startConfigWatcher() {
+        try {
+            configWatcher = PhotonicsConfigWatcher.start(
+                Photonics.CONFIG_PATH,
+                () -> Minecraft.getInstance().execute(PhotonicsConfig::reloadConfig)
+            );
+        } catch (IOException exception) {
+            Photonics.error("Could not start Photonics configuration watcher", exception);
+        }
+    }
+
+    private static void stopConfigWatcher() {
+        PhotonicsConfigWatcher watcher = configWatcher;
+        configWatcher = null;
+        if (watcher != null) watcher.close();
     }
 
     public static void sendStatusMessage(String message) {
