@@ -20,7 +20,12 @@ final class VoxFormatTest {
         MagicaVox.Vox parsed = VoxReader.readToVox(new ByteArrayInputStream(bytes));
 
         assertEquals(200, parsed.version);
-        assertEquals(2, VoxReader.<MagicaVox.Size>unused());
+        MagicaVox.Size size = parsed.main.get(MagicaVox.Size.class).get(0).content;
+        MagicaVox.Voxels voxels = parsed.main.get(MagicaVox.Voxels.class).get(0).content;
+        assertEquals(2, size.width);
+        assertEquals(2, size.height);
+        assertEquals(2, size.depth);
+        assertEquals(3, voxels.get(1, 0, 1));
     }
 
     @Test
