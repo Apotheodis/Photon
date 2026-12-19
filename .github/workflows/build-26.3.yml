@@ -42,6 +42,7 @@ jobs:
           jar tf "$jar_file" | grep -q 'at/redi2go/photonics/client/config/PhotonicsConfig.class'
           jar tf "$jar_file" | grep -q 'at/redi2go/photonics/client/mixin/ShaderPropertiesMixin.class'
           jar tf "$jar_file" | grep -q 'at/redi2go/photonics/client/mixin/ShaderPackMixin.class'
+          jar tf "$jar_file" | grep -q 'at/redi2go/photonics/client/config/ShaderPackLights.class'
           unzip -p "$jar_file" photonics.client.mixins.json | python3 -c '
           import json, sys
           mixins = json.load(sys.stdin)
