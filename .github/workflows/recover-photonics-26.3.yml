@@ -1,11 +1,9 @@
 name: Recover Photonics 26.3 sources
 
 on:
-  push:
+  pull_request:
     branches:
-      - analysis/26.3-source-audit
-    paths:
-      - .github/workflows/recover-photonics-26.3.yml
+      - main
   workflow_dispatch:
 
 permissions:
