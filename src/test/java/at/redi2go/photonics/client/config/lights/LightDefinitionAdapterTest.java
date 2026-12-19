@@ -63,19 +63,19 @@ final class LightDefinitionAdapterTest {
     void parsesLightBlockSelectorsAndPriorityOverrides() throws Exception {
         LightBlock.Adapter adapter = new LightBlock.Adapter();
         LightBlock plain = adapter.read(new com.google.gson.stream.JsonReader(
-            new java.io.StringReader("\\"minecraft:torch\\"")
+            new java.io.StringReader("\"minecraft:torch\"")
         ));
         assertInstanceOf(at.redi2go.photonics.client.config.lights.block.DefaultLightBlock.class, plain);
 
         LightBlock prioritized = adapter.read(new com.google.gson.stream.JsonReader(
-            new java.io.StringReader("{\\"priority\\":7,\\"value\\":\\"minecraft:lantern\\"}")
+            new java.io.StringReader("{\"priority\":7,\"value\":\"minecraft:lantern\"}")
         ));
         assertInstanceOf(at.redi2go.photonics.client.config.lights.block.LightBlockWithPriority.class, prioritized);
         assertEquals(7,
             ((at.redi2go.photonics.client.config.lights.block.LightBlockWithPriority) prioritized).priority());
 
         LightBlock variable = adapter.read(new com.google.gson.stream.JsonReader(
-            new java.io.StringReader("\\"*torch_group\\"")
+            new java.io.StringReader("\"*torch_group\"")
         ));
         assertInstanceOf(at.redi2go.photonics.client.config.lights.block.LightBlockVariable.class, variable);
     }
