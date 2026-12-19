@@ -19,11 +19,18 @@
 - Registry-backed block identifier serialization and deserialization.
 - Unit coverage for plain, prioritized, and variable block selectors.
 
+## Added hierarchical group and light-list assembly
+
+- Typed LightGroup deserialization with nested overrides and inherited values.
+- LightList construction and priority sorting.
+- BlockLightInfo attenuation/color packing and block-entity predicate evaluation.
+- LightsProvider registration/removal and change-listener callbacks.
+- Config observers that publish changed values after a reload or explicit change.
+
 ## Remaining
 
-- Hierarchical LightGroup parsing and inheritance.
 - Block-state, tag, and NBT predicate parsing against the 26.3 BlockStateParser API.
-- Priority handling, LightList construction, provider listeners, observers, and config file watching.
+- Client-side config file watching and full default light-catalog restoration.
 - Restoring the original complete default light catalog after the above semantics are in place.
 
 No block lights are registered and no renderer is activated by this phase.
