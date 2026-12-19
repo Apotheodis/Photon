@@ -4,7 +4,7 @@
 **Intended target:** Minecraft 26.3 / Fabric  
 **Binary inspected:** `Photonics-0.3.4 (1).jar` from this repository's `main` branch  
 **Recovered source:** successful Actions run #5 from the source-recovery workflow  
-**Current main commit:** `b57fc9094bfb3722ce55418bc26ea96eefd6204f`  
+**Current main commit:** `11eaa26a8760ab6b4f3f81ee07799cc143b97560`  
 **Related source reference:** [DissipateIn/Photonics-1.20.1](https://github.com/DissipateIn/Photonics-1.20.1)  
 **Original project credit:** [Redi2Go/PhotonicEngine](https://github.com/Redi2Go/PhotonicEngine)
 
@@ -18,7 +18,7 @@ The source-recovery workflow has completed successfully and is merged into `main
 
 ## Repository and dependency inventory
 
-The 26.3 repository's `main` branch contains the uploaded Photonics and dependency JARs, the authorization file, this audit, and a source-recovery workflow. It still has **no Gradle project, Gradle wrapper, Java source tree, or 26.3 compile/test workflow**. The recovery workflow decompiles and packages source; it does not compile Photonics for 26.3.
+The 26.3 repository's `main` branch now contains a Fabric no-remap Gradle scaffold and a CI build workflow, in addition to the uploaded Photonics/dependency JARs, authorization file, audit, and source-recovery workflow. It still has **no migrated Photonics renderer source tree and no 26.3 runtime/shader test workflow**. The scaffold compiles only two temporary no-op entrypoints; it does not compile or validate the recovered Photonics implementation. No Gradle wrapper is checked in; CI installs Gradle 9.8.2 directly.
 
 The binary details are:
 
@@ -45,7 +45,9 @@ The successful Vineflower recovery produced:
 
 The shader resources include the ReSTIR pipeline: reservoir sampling, temporal accumulation, spatial reuse passes, ReSTIR lighting, and a denoising pass with an à-trous filter. The recovered resources also include voxel rendering and shader-pack patch families for Photon and BSL v10.1.
 
-The recovered Java source is not yet cleanly buildable as a 26.3 project. Vineflower emitted intermediary Minecraft identifiers such as `class_310`, `method_...`, and `field_...`: the tree contains 131 distinct `class_####` symbols and 860 occurrences. Those names belong to the pre-26 Minecraft mapping era. Minecraft 26.3 uses unobfuscated game names, so this source requires a deliberate mapping/API migration rather than a simple Gradle wrapper around the recovered files.
+The recovered Java source is not yet cleanly buildable as a 26.3 project. Vineflower emitted intermediary Minecraft identifiers such as `class_310`, `method_...`, and `field_...`: the tree contains 131 distinct `class_####` symbols and 860 occurrences, 391 `method_####` references, and 183 `field_####` references. Class identifiers occur across 45 Java files, method identifiers across 30, and field identifiers across 23. Those names belong to the pre-26 Minecraft mapping era. Minecraft 26.3 uses unobfuscated game names, so this source requires a deliberate mapping/API migration rather than a simple Gradle wrapper around the recovered files.
+
+A focused mixin inventory finds 39 unique mixin/accessor targets. By target annotation and naming, 16 are Iris-facing, 5 Sodium-facing, 15 Minecraft/Fabric-facing, and 3 need manual classification. These counts are a triage aid, not a compatibility assessment.
 
 The source also contains extensive direct Iris integration. Important hooks include `IrisRenderingPipelineMixin`, `ProgramIdMixin`, `CompositeRendererPassMixin`, `SodiumProgramsMixin`, `SodiumProgramsPassMixin`, and `SodiumShaderMixin`. These target the 1.21.11-era Iris/Sodium API surface and must be checked against Iris 1.12.3 and Sodium 0.9.4 before reuse.
 
@@ -87,7 +89,7 @@ The source reference's `Port_Authorization.txt` requires prominent Redi2Go credi
 
 ## Recovery workflow and artifact — verified status
 
-PR #1, [Add Photonics 26.3 source audit and recovery workflow](https://github.com/DissipateIn/Photonics-26.3/pull/1), was **merged into `main`**. The current `main` commit is `b57fc9094bfb3722ce55418bc26ea96eefd6204f`.
+PR #1, [Add Photonics 26.3 source audit and recovery workflow](https://github.com/DissipateIn/Photonics-26.3/pull/1), and PR #2, [Reconcile Photonics source-recovery audit](https://github.com/DissipateIn/Photonics-26.3/pull/2), were **merged into `main`**. PR #3, [Establish Minecraft 26.3 no-remap build scaffold](https://github.com/DissipateIn/Photonics-26.3/pull/3), is also **merged**. Current `main` is `11eaa26a8760ab6b4f3f81ee07799cc143b97560`.
 
 The merged workflow uses Java 25 and Vineflower 1.12.0. Its corrected extraction copies only `.java` entries from the decompiler output into `src/main/java`, then restores original non-class runtime resources into `src/main/resources`. This prevents the earlier duplication of resources under the Java source directory.
 
@@ -101,15 +103,15 @@ The latest verified workflow run is [run #5](https://github.com/DissipateIn/Phot
 
 The earlier artifact/run recorded in the initial version of this audit was superseded by run #5 and must not be used as the current recovery result.
 
-**Validation boundary:** successful source recovery verifies decompilation and packaging only. No 26.3 Gradle build, Java compilation, client launch, shader compilation, or in-game rendering test has been completed. No 26.3 compatibility claim is made.
+**Validation boundary:** the scaffold's Java 25 / Gradle 9.8.2 build and generated `fabric.mod.json` metadata verification passed in [Actions run #1](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50468205872). The resulting scaffold JAR contains only the two temporary no-op entrypoints, metadata, and authorization notice. This proves the build toolchain and packaging path work; it does **not** compile or run the recovered Photonics renderer. No 26.3 client launch, Photonics shader compilation, or in-game rendering test has been completed. No functional 26.3 compatibility claim is made.
 
 ## Next implementation order
 
-1. **Build baseline:** establish the official Fabric 26.3 no-remap Loom/Gradle project with Java 25 and pinned dependency versions. Keep recovery packaging separate from the actual build.
-2. **Source integration:** bring the recovered source/resources into the build layout and document decompiler limitations and required license notices.
-3. **Mapping/API migration:** eliminate intermediary identifiers and port Minecraft APIs/mixins to the 26.3 names and signatures.
-4. **Iris/Sodium port:** migrate and validate each integration point against Iris 1.12.3 and Sodium 0.9.4, prioritizing the fragile enum and render-pass mixins.
-5. **Shader validation:** compile Photonics core shaders and each supported patch family; preserve and test ReSTIR temporal/spatial reuse and denoising.
-6. **Runtime verification:** add a reproducible client smoke-test environment and test loading, reload, enable/disable, voxel passes, GI buffers, and renderer lifecycle.
-7. **Release gate:** publish only after build, shader, and client checks pass; preserve Redi2Go attribution and all authorization restrictions.
+1. **Source integration:** make the recovered source tree available as a clearly marked migration reference without treating decompiled output as build-ready code; preserve the authorization notice.
+2. **Mapping/API migration:** resolve the 131 intermediary class identifiers and the method/field identifiers, then port Minecraft APIs and mixin targets to 26.3 names/signatures.
+3. **Core bootstrap and configuration:** replace the two temporary no-op entrypoints with migrated metadata, configuration, and client initialization code.
+4. **Iris port:** migrate and validate the 16 Iris-facing mixins/API hooks against Iris 1.12.3, prioritizing enum, framebuffer, program, and pipeline integration.
+5. **Sodium port:** migrate and validate the five Sodium-facing hooks against Sodium 0.9.4, including terrain render-pass and voxel routing.
+6. **Shader validation:** compile Photonics core shaders and each supported patch family; preserve and test ReSTIR temporal/spatial reuse and denoising.
+7. **Runtime verification and release gate:** add a reproducible client smoke-test environment and test loading, reload, enable/disable, voxel passes, GI buffers, and renderer lifecycle. Publish only after build, shader, and client checks pass; preserve Redi2Go attribution and all authorization restrictions.
 
