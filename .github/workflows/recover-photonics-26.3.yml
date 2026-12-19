@@ -1,0 +1,75 @@
+name: Recover Photonics 26.3 sources
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Download Vineflower 1.12.0
+        run: |
+          curl --fail --location --retry 3 \
+            https://repo.maven.apache.org/maven2/org/vineflower/vineflower/1.12.0/vineflower-1.12.0.jar \
+            --output vineflower.jar
+
+      - name: Decompile Photonics classes
+        shell: bash
+        run: |
+          mkdir -p build/recovered/src/main/java build/jar
+          java -jar vineflower.jar -log=INFO "Photonics-0.3.4 (1).jar" build/decompiled-sources.jar
+          while IFS= read -r entry; do
+            case "$entry" in
+              *.java)
+                mkdir -p "build/recovered/src/main/java/$(dirname "$entry")"
+                unzip -p build/decompiled-sources.jar "$entry" > "build/recovered/src/main/java/$entry"
+                ;;
+            esac
+          done < <(unzip -Z1 build/decompiled-sources.jar)
+
+      - name: Restore original runtime resources
+        shell: bash
+        run: |
+          unzip -q "Photonics-0.3.4 (1).jar" -d build/jar
+          while IFS= read -r -d '' file; do
+            relative="${file#build/jar/}"
+            case "$relative" in
+              *.class|META-INF/MANIFEST.MF) continue ;;
+            esac
+            mkdir -p "build/recovered/src/main/resources/$(dirname "$relative")"
+            cp "$file" "build/recovered/src/main/resources/$relative"
+          done < <(find build/jar -type f -print0)
+          test -f build/recovered/src/main/resources/fabric.mod.json
+          test -f build/recovered/src/main/resources/photonics.mixins.json
+
+      - name: Package recovered source
+        run: |
+          cd build/recovered
+          zip -qr ../Photonics-26.3-recovered-source.zip src
+          cd ../..
+          sha256sum build/Photonics-26.3-recovered-source.zip
+          find build/recovered/src/main/java -name '*.java' | wc -l
+          find build/recovered/src/main/resources -type f | wc -l
+
+      - name: Upload recovered source artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: photonics-26.3-recovered-source
+          path: build/Photonics-26.3-recovered-source.zip
+          if-no-files-found: error
+          retention-days: 14
