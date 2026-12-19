@@ -180,7 +180,7 @@ public final class VoxWriter {
                     if (entry == 0) continue;
 
                     float[] color = MagicaVox.unpackNormalized(entry);
-                    color[3] *= 2.0F;
+                    color[3] = 1.0F - color[3] * 2.0F;
                     int packedColor = MagicaVox.packNormalized(color);
                     Integer paletteIndex = paletteIndices.get(packedColor);
 
