@@ -39,6 +39,18 @@ jobs:
           unzip -p "$jar_file" fabric.mod.json | grep -q '"minecraft": "26.3"'
           unzip -p "$jar_file" fabric.mod.json | grep -q '26.3-scaffold'
           echo "Verified scaffold JAR: $jar_file"
+          jar tf "$jar_file" | grep -q 'at/redi2go/photonics/client/config/PhotonicsConfig.class'
+          unzip -p "$jar_file" assets/photonics/default_config.json | python3 -c '
+          import json, sys
+          config = json.load(sys.stdin)
+          required = {"multi_threading_enabled", "enable_voxelized_blocks", "voxelized_blocks", "raytraced_lights", "defines", "lights"}
+          missing = required.difference(config)
+          if missing:
+              raise SystemExit(f"Default config missing keys: {sorted(missing)}")
+          if not isinstance(config["defines"], dict) or not isinstance(config["lights"], dict):
+              raise SystemExit("Light definitions and groups must remain JSON objects")
+          '
+          echo "Verified configuration class and packaged default JSON."
 
       - name: Upload scaffold JAR
         uses: actions/upload-artifact@v7
