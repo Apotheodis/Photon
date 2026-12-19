@@ -45,14 +45,23 @@ jobs:
           cp "$jar_file" run/mods/
           echo "Staged $(basename "$jar_file")"
 
-      - name: Install Fabric API 0.170.0+26.3
+      - name: Install Fabric API, Iris, and Sodium
         shell: bash
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 \
             "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0%2B26.3/fabric-api-0.170.0%2B26.3.jar" \
             --output run/mods/fabric-api-0.170.0+26.3.jar
-          jar tf run/mods/fabric-api-0.170.0+26.3.jar | grep -q 'fabric.mod.json'
+          curl --fail --location --retry 3 \
+            "https://api.modrinth.com/maven/modrinth/YL57xq9U/fvZhQOqk/YL57xq9U-fvZhQOqk.jar" \
+            --output run/mods/iris-1.12.3+26.3.jar
+          curl --fail --location --retry 3 \
+            "https://api.modrinth.com/maven/modrinth/AANobbMI/WpLMZKBh/AANobbMI-WpLMZKBh.jar" \
+            --output run/mods/sodium-0.9.4+26.3.jar
+          for mod in run/mods/fabric-api-*.jar run/mods/iris-*.jar run/mods/sodium-*.jar; do
+            jar tf "$mod" | grep -q 'fabric.mod.json'
+            echo "Verified mod metadata: $mod"
+          done
 
       - name: Launch Minecraft 26.3 with Fabric
         uses: headlesshq/mc-runtime-test@5.1.0
