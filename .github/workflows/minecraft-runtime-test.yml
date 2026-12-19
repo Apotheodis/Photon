@@ -128,6 +128,28 @@ jobs:
           DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe glxinfo -B | tee /tmp/photonics-glxinfo.txt
           grep -qi "llvmpipe" /tmp/photonics-glxinfo.txt
 
+      - name: Route the action's Xvfb wrapper to Xorg dummy display
+        shell: bash
+        run: |
+          sudo tee /usr/local/bin/xvfb-run >/dev/null <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          while (($#)); do
+            case "$1" in
+              -a|--auto-servernum) shift ;;
+              -s|--server-args|-f|--auth-file|-e|--error-file) shift 2 ;;
+              --server-args=*|--auth-file=*|--error-file=*) shift ;;
+              --) shift; break ;;
+              *) break ;;
+            esac
+          done
+          export DISPLAY="${PHOTONICS_XORG_DISPLAY:-:99}"
+          echo "Using Xorg dummy display $DISPLAY instead of starting Xvfb."
+          exec "$@"
+          EOF
+          sudo chmod +x /usr/local/bin/xvfb-run
+          command -v xvfb-run
+
       - name: Launch Minecraft 26.3 with Fabric
         uses: headlesshq/mc-runtime-test@5.1.0
         with:
@@ -136,8 +158,8 @@ jobs:
           mc-runtime-test: fabric
           java: "25"
           fabric-api: "none"
-          xvfb: "false"
-          headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true -Dsodium.checks.issue2561=false -XX:-UseCompactObjectHeaders"'
+          xvfb: "true"
+          headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true"'
           cache-mc: "github"
         env:
           DISPLAY: ":99"
