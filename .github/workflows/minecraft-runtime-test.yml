@@ -137,7 +137,7 @@ jobs:
           java: "25"
           fabric-api: "none"
           xvfb: "false"
-          headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true"'
+          headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true -Dsodium.checks.issue2561=false"'
           cache-mc: "github"
         env:
           DISPLAY: ":99"
