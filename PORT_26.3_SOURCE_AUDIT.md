@@ -1,113 +1,108 @@
-# Photonics 26.3 Source Reconstruction Audit
+# Photonics 26.3 Repository and Source-Recovery Audit
 
 **Date:** 2026-12-19  
-**Target:** Minecraft 26.3 / Fabric  
-**Binary reference:** `Photonics-0.3.4 (1).jar` on `main`  
-**Source reference:** [DissipateIn/Photonics-1.20.1](https://github.com/DissipateIn/Photonics-1.20.1)  
-**Original project:** [Redi2Go/Photonic](https://github.com/Redi2Go/Photonic)
+**Intended target:** Minecraft 26.3 / Fabric  
+**Binary inspected:** `Photonics-0.3.4 (1).jar` from this repository's `main` branch  
+**Recovered source:** latest successful Actions artifact from PR #1  
+**Related source reference:** [DissipateIn/Photonics-1.20.1](https://github.com/DissipateIn/Photonics-1.20.1)  
+**Original project credit:** [Redi2Go/PhotonicEngine](https://github.com/Redi2Go/PhotonicEngine)
 
 ## Executive finding
 
-The 26.3 repository currently contains the compiled Photonics JAR and runtime dependency JARs, but no source project or Gradle build. The 1.20.1 repository provides a substantial source reference. It is not a drop-in 26.3 project: it is a Forge 1.20.1 port whose history says it was reconstructed from Photonics 0.3.4 / NeoForge 1.21.1.
+**The Photonics JAR currently stored in this repository is not a Minecraft 26.3 build.** Its embedded `fabric.mod.json` identifies it as Photonics `0.3.4+1.21.11`, requires Minecraft `~1.21.11`, requires Iris `>=1.10.5+1.21.11-fabric`, and requires Java 21 or newer. The repository's uploaded Fabric API, Iris, and Sodium JARs are for Minecraft 26.3. The repository therefore currently mixes a Photonics 1.21.11 binary with 26.3 dependencies.
 
-A structural inventory of the 26.3 JAR shows **186 class files / 142 top-level classes**. The 1.20.1 source tree contains **141 Java source files**. Comparing top-level class paths yields **129 shared classes**, **12 classes present only in the 1.20.1 source**, and **13 classes present only in the 26.3 JAR**. This strongly indicates that the older source is a useful reconstruction base for the core implementation, while the 26.3-specific entrypoint and rendering/mixin integration must be recovered separately.
+This is a hard compatibility blocker, not a minor version-label issue. The 1.21.11 binary must not be treated as a working 26.3 port or used as proof that Photonics loads against Iris 1.12.3 / Sodium 0.9.4 on 26.3.
 
-## Inventory
+The recovery workflow has now successfully decompiled the checked-in JAR and restored its resources. The recovered tree contains **142 Java files**, **140 runtime resource files**, and **88 shader files**. It is a useful implementation baseline for the 1.21.11 build, but it is not yet a 26.3 source tree.
 
-### 1.20.1 source repository
+## Repository and dependency inventory
 
-- 371 tracked tree entries.
-- 141 Java source files.
-- 36 shader source files (`.glsl`, `.fsh`, `.vsh`, `.csh`).
-- ForgeGradle 6 project, Java 17 toolchain, Forge 47.4.10.
-- Oculus 1.8.0 and Embeddium 0.3.31 compile/runtime dependencies.
-- Existing CI workflow targets Forge 1.20.1, not Fabric 26.3.
+The 26.3 repository's `main` branch still contains the uploaded Photonics and dependency JARs, but no Gradle project, wrapper, Java source tree, or build workflow. The binary details are:
 
-### 26.3 binary repository
+- Photonics JAR: 676,524 bytes.
+- SHA-1: `47ea36a50b0033ee61916622ed318af53799920c`.
+- Embedded mod version: `0.3.4+1.21.11`.
+- Embedded Minecraft dependency: `~1.21.11`.
+- Embedded Iris dependency: `>=1.10.5+1.21.11-fabric`.
+- Embedded Java dependency: `>=21`.
+- Entrypoints: `PhotonicsClient`, `Photonics`, and Mod Menu integration.
+- Mixin config: `photonics.mixins.json`.
 
-- Photonics JAR: 676,524 bytes; SHA-1 `47ea36a50b0033ee61916622ed318af53799920c`.
-- Uploaded dependency JARs: Fabric API 0.170.0+26.3, Iris 1.12.3+mc26.3, Sodium 0.9.4+mc26.3.
-- No Java sources, Gradle wrapper, build scripts, or CI workflow currently exist on `main`.
+The repository's uploaded dependency JARs are Fabric API `0.170.0+26.3`, Iris `1.12.3+mc26.3`, and Sodium `0.9.4+mc26.3`. Their target versions do not match the Photonics binary's declared target.
 
-## Class-level delta
+## Recovered source inventory
 
-### Present in the 26.3 JAR, absent from the 1.20.1 source tree
+The successful Vineflower recovery produced:
 
-- `PhotonicsClient` — Fabric entrypoint replacing the Forge entrypoint.
-- `PhotonicsModMenu` — Fabric Mod Menu integration.
-- `CompositeRendererPassMixin`
-- `DebugScreenOverlayAccessor`
-- `FabricModelAccessMixin`
-- `GlCommandEncoderMixin`
-- `GlRenderPassAccessor`
-- `InventoryAccessor`
-- `LevelRendererAccessor`
-- `SodiumProgramsMixin`
-- `SodiumProgramsPassMixin`
-- `SodiumShaderMixin`
-- `TextureViewAndSamplerAccessor`
+- 142 Java source files.
+- 140 runtime resource files copied from the original JAR.
+- 88 shader source files (`.glsl`, `.fsh`, `.vsh`, `.csh`).
+- 27 voxel schematic (`.vox`) resources.
+- 41 mixin configuration entries (39 unique class names; two names appear in both common and client lists).
 
-### Present in the 1.20.1 source tree, absent from the 26.3 JAR
+The shader resources include the ReSTIR pipeline: reservoir sampling, temporal accumulation, spatial reuse passes, ReSTIR lighting, and a denoising pass with an à-trous filter. The recovered resources also include voxel rendering and shader-pack patch families for Photon and BSL v10.1.
 
-- `PhotonicNeoForge` — Forge entrypoint.
-- `VoxelTerrainPrograms` and `SodiumTerrainPipelineAccessor` — older Embeddium/Oculus terrain integration.
-- `Compat` and `SemVer` — compatibility helpers not present as top-level classes in the 26.3 binary.
-- `BlockModelRendererMixin`, `GameRendererAccessor`, `GameRendererMixin`, `IrisChunkProgramOverridesMixin`, `VertexBufferMixin`, `TriConsumer`, and `IntIntBiConsumer`.
+The recovered Java source is not yet cleanly buildable as a 26.3 project. Vineflower emitted intermediary Minecraft identifiers such as `class_310`, `method_...`, and `field_...`: the tree contains 131 distinct `class_####` symbols and 860 occurrences. Those names belong to the pre-26 Minecraft mapping era. Minecraft 26.3 uses unobfuscated game names, so this source requires a deliberate mapping/API migration rather than a simple Gradle wrapper around the recovered files.
 
-The class delta identifies the areas to reconstruct from the 26.3 binary: Fabric lifecycle, Mod Menu, Minecraft 26.3 model/render access, Iris composite render-pass hooks, and Sodium program hooks. It also identifies older hooks that should not be carried over without proving they are still needed.
+The source also contains extensive direct Iris integration. Important hooks include `IrisRenderingPipelineMixin`, `ProgramIdMixin`, `CompositeRendererPassMixin`, `SodiumProgramsMixin`, `SodiumProgramsPassMixin`, and `SodiumShaderMixin`. These target the 1.21.11-era Iris/Sodium API surface and must be checked against Iris 1.12.3 and Sodium 0.9.4 before reuse.
 
-## Resource-level delta
+## Important code-level findings
 
-The 26.3 JAR contains the Photonics shader, ReSTIR, voxel schematic, and shader-pack patch resource families found in the 1.20.1 source repository. The loader metadata differs as expected: the 1.20.1 source has Forge `META-INF/mods.toml`; the 26.3 binary has `fabric.mod.json`. The old schematic shader pair (`schematic6` / `schematic7`) is represented by a consolidated `schematic.vsh` in the 26.3 JAR. The binary also carries its own `photonics.mixins.json`.
+- `PhotonicsClient` is the Fabric client entrypoint and registers a frame-time debug overlay.
+- `Photonics` is the Fabric main entrypoint and initializes mod metadata/config paths.
+- `Raytracer` owns shader-pack selection, patch selection, buffer tracking, world registry, render dispatch, and renderer lifecycle.
+- `RenderDispatcher` consumes Iris rendering pipeline state and custom uniforms, and binds Photonics GI textures.
+- `SodiumProgramsMixin` adds Photonics voxel/shadow-voxel terrain render-pass routing and a shadow framebuffer path.
+- `CompositeRendererPassMixin` redirects Iris framebuffer binding when Photonics has an active custom framebuffer.
+- `ProgramIdMixin` extends Iris's `ProgramId` enum through a shadow of `$VALUES` and an `@Invoker("<init>")`. This is a fragile compatibility point and must be validated against the exact Iris target. The older 1.20.1 reference build already reported an unresolved `$VALUES` shadow warning; do not assume this hook is safe.
 
-This was a ZIP central-directory inventory only; shader/resource contents inside the binary have not yet been extracted and compared byte-for-byte.
+## Version migration implications
 
-## Compatibility risks
+Minecraft 26.3 is not an incremental source-compatible update from 1.21.11. Fabric's 26.3 developer guidance specifies the newer Loom/Gradle toolchain and Fabric's mapping migration documentation explains that 26.1+ uses unobfuscated Minecraft names rather than the older Yarn/intermediary mapping workflow. Iris 1.12.3 for 26.3 is also a major rewrite adding Vulkan support.
 
-1. **Loader and lifecycle:** replace Forge entrypoint/config registration with the actual Fabric entrypoint and Fabric APIs used by the 26.3 binary.
-2. **Iris 1.12.3:** the 26.3 dependency is a major Iris rewrite adding Vulkan support. Older Oculus/Iris mixin targets and OpenGL-only assumptions need verification against this version.
-3. **Sodium 0.9.4:** the 26.3 binary has dedicated Sodium program/pass/shader mixins; the older Embeddium terrain-pipeline hooks are not equivalent.
-4. **Minecraft rendering API:** the 26.3 binary has new render-command encoder, render-pass, texture-view, and sampler accessors. These must be ported from the 26.3 binary rather than approximated using 1.20.1 render APIs.
-5. **Shader resources:** preserve the existing Photonics ReSTIR/voxel logic initially; make shader changes only after resource extraction and compile-time validation against the 26.3 Iris pipeline.
+Consequently, the 26.3 port needs at least these workstreams:
 
-## Recommended implementation order
+1. **Correct project baseline:** create a Fabric 26.3 no-remap Loom project using Java 25 and a Gradle/Loom combination supported by the official Fabric 26.3 guidance.
+2. **Minecraft API migration:** translate the recovered 1.21.11 source away from intermediary names, then update every changed Minecraft API and mixin target for 26.3.
+3. **Iris migration:** revalidate every Iris mixin and API dependency against Iris 1.12.3. In particular, do not assume OpenGL-only assumptions or the old framebuffer/program APIs remain valid under the Vulkan-capable renderer.
+4. **Sodium migration:** port and validate the terrain pass, shader, and program hooks against Sodium 0.9.4.
+5. **Shader validation:** preserve the recovered ReSTIR and voxel algorithms initially, then compile every Photonics shader and each patch family against the 26.3 Iris pipeline. The resource extraction itself does not establish shader compatibility.
+6. **Runtime verification:** launch a 26.3 client with the exact Fabric API/Iris/Sodium versions, test shader-pack enable/disable and reload paths, then verify voxel passes, GI buffers, temporal/spatial ReSTIR reuse, and denoising.
 
-1. Recover/decompile the 26.3-only classes and read the binary's Fabric metadata and mixin configuration.
-2. Reconstruct the 26.3 Gradle/Fabric Loom project with exact Minecraft, Fabric Loader, Fabric API, Iris, Sodium, Java, and mappings versions.
-3. Bring forward the 129 shared core classes from the 1.20.1 source reference, applying only verified 26.3 API changes.
-4. Rebuild the 13 26.3-specific classes and reconcile the 12 older classes that are no longer present.
-5. Restore and compare shader/assets, then compile and run client smoke tests.
-6. Add CI that fails on compilation errors and publishes the JAR and logs.
+Official references:
+- [Fabric: Minecraft 26.3 development guidance](https://www.fabricmc.net/2026/09/15/263.html)
+- [Fabric: migrating mappings](https://docs.fabricmc.net/develop/porting/mappings/index)
+- [Iris 1.12.3 for Fabric 26.3](https://modrinth.com/mod/iris/version/1.12.3%2B26.3-fabric)
 
-## Provenance and release requirements
+## 1.20.1 source reference
 
-The source repository contains a port authorization document that requires clear credit to Redi2Go, a distinct port name, a visible link to the original project, and non-commercial distribution. Preserve those conditions in repository documentation and release metadata.
+The separate `DissipateIn/Photonics-1.20.1` repository remains useful for understanding the core implementation and historical evolution, but it is a Forge 1.20.1 project (ForgeGradle 6, Java 17, Forge 47.4.10, Oculus 1.8.0, Embeddium 0.3.31). It contains 141 Java files and 36 shader files. It is not a direct 26.3 build base.
 
-## Validation status
+Its latest inspected CI build completed successfully for Forge 1.20.1 only. It emitted 10 warnings, including the unresolved Iris `ProgramIdMixin` `$VALUES` shadow warning. That build is not evidence of 26.3 compatibility.
 
-- Repository and tree inventory: complete.
-- 26.3 JAR ZIP entry/class-name inventory: complete.
-- Class-level source/binary comparison: complete.
-- Binary class decompilation and resource-content comparison: pending.
-- 26.3 Gradle reconstruction: pending.
-- Compile, launch, Iris/Sodium integration, and in-game rendering tests: pending.
+The source reference's `Port_Authorization.txt` requires prominent Redi2Go credit, a clear distinction as a port, a link to the original project, non-commercial distribution, and compliance with the author's retained IP rights and revocation terms. Preserve these requirements in the port documentation and releases.
 
-No claim of a successful 26.3 source build or runtime test is made by this audit.
+## Recovery workflow and artifact
 
+PR #1 added a Java 25 / Vineflower 1.12.0 GitHub Actions recovery workflow. The latest observed run for commit `39d713213e06ec6724b72e10636411a2dc783c` completed successfully:
 
-## Additional validation of the source reference
+- Run: [50465955999](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50465955999)
+- Artifact: `photonics-26.3-recovered-source`
+- Artifact size: 719,548 bytes (GitHub artifact archive; contains the recovered source ZIP).
+- Artifact SHA-256: `d87a8985881da068c50b15d102ef6a66989ca0579855771ef2e12ff0cf9cb112`.
+- Recovered inner ZIP: 842,252 bytes; 508 entries.
 
-The latest 1.20.1 source commit (`d98d8345f572911c326713a167919524dc165bb9`) has a completed GitHub Actions build run (`50463982659`) with a successful Gradle `build` task and a 599,209-byte `photonics-forge-1.20.1` artifact. This validates Java compilation and packaging for the Forge 1.20.1 target only; it does not validate 26.3 or in-game behavior.
+Inspection found that the initial workflow extracted all Vineflower output—including non-Java resources—into `src/main/java`, duplicating resources already restored to `src/main/resources`. The workflow is being corrected to extract only `.java` files from the decompiler output before restoring original resources.
 
-The successful build emitted 10 compiler warnings. The most important is:
+The audit/recovery work is in [PR #1](https://github.com/DissipateIn/Photonics-26.3/pull/1). It remains open and has not been merged. No 26.3 Gradle build, successful compile, client launch, shader compile, or in-game rendering test has been completed.
 
-- `ProgramIdMixin.java:20`: Mixin annotation processing could not find the target for the `@Shadow` field `$VALUES` in `net.irisshaders.iris.shaderpack.loading.ProgramId`.
+## Next implementation order
 
-The remaining warnings concern deprecated Minecraft `ResourceLocation` constructors and the Forge `ModLoadingContext.get()` call. The missing-shadow warning must be investigated against the actual runtime Iris/Oculus class before treating the older port as runtime-clean. The 26.3 binary does include a `ProgramIdMixin` class, but its bytecode and mixin configuration have not yet been decompiled, so its exact 26.3 implementation is still unverified.
+1. Correct and rerun source recovery so the source archive has clean Java/resource separation.
+2. Create a 26.3 build scaffold with the official no-remap Loom toolchain and exact dependencies.
+3. Use the recovered 1.21.11 source as the primary code reference; use the 1.20.1 repository only to resolve historical intent where decompilation is unclear.
+4. Migrate Minecraft APIs and mixins, then Iris and Sodium integrations.
+5. Compile and validate ReSTIR/voxel shader resources, including each supported patch family.
+6. Add automated compile checks and a client smoke-test checklist before publishing a 26.3 release.
 
-
-## Recovery automation status
-
-A Java 25 / Vineflower 1.12.0 GitHub Actions workflow has been added at `.github/workflows/recover-photonics-26.3.yml`. It decompiles the checked-in Photonics JAR, restores non-class runtime resources, packages the result as a 14-day workflow artifact, and does not automatically commit decompiled files. The workflow is active, but no run/artifact has been produced yet; it currently needs a manual **Actions → Recover Photonics 26.3 sources → Run workflow** dispatch (the GitHub connector used for this audit cannot dispatch workflows).
-
-The audit and workflow are in [PR #1](https://github.com/DissipateIn/Photonics-26.3/pull/1). It remains open and has not been merged into `main`.
+No claim of a successful 26.3 build or runtime test is made by this audit.
