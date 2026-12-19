@@ -67,7 +67,7 @@ jobs:
       - name: Install software OpenGL support
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils xserver-xorg-core xserver-xorg-video-dummy
+          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils xserver-xorg-core xserver-xorg-video-dummy
 
       - name: Start Xorg dummy display and verify GLX
         shell: bash
