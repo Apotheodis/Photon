@@ -6,12 +6,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import at.redi2go.photonics.client.config.lights.BlockLightInfo;
 import at.redi2go.photonics.client.config.lights.color.RgbColor;
 import at.redi2go.photonics.client.config.lights.predicate.BasicLightPredicate;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 final class LightInstanceTest {
+    @BeforeAll
+    static void bootstrapMinecraftRegistries() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
+
     @Test
     void snapshotsPositionAndExposesStableBlockKey() {
         Vector3f position = new Vector3f(1.5F, 2.5F, 3.5F);
