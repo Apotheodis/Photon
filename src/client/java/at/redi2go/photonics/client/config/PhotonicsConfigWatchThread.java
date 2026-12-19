@@ -2,6 +2,7 @@ package at.redi2go.photonics.client.config;
 
 import at.redi2go.photonics.client.Photonics;
 import java.io.IOException;
+import java.nio.file.ClosedWatchServiceException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -85,6 +86,8 @@ public final class PhotonicsConfigWatchThread extends Thread {
             }
         } catch (InterruptedException exception) {
             interrupt();
+        } catch (ClosedWatchServiceException exception) {
+            if (running.get()) Photonics.warn("Photonics config watcher closed unexpectedly", exception);
         } catch (IOException exception) {
             if (running.get()) Photonics.error("Photonics config watcher stopped unexpectedly", exception);
         } finally {
