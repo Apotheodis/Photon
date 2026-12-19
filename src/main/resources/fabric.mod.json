@@ -22,9 +22,6 @@
     ],
     "client": [
       "at.redi2go.photonics.client.PhotonicsClient"
-    ],
-    "fabric-client-gametest": [
-      "at.redi2go.photonics.client.test.PhotonicsClientGameTests"
     ]
   },
   "depends": {
