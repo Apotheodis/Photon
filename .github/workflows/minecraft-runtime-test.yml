@@ -64,6 +64,19 @@ jobs:
             echo "Verified mod metadata: $mod"
           done
 
+      - name: Ensure Fabric Client GameTest API is installed
+        shell: bash
+        run: |
+          set -euo pipefail
+          fabric_api="$(find run/mods -maxdepth 1 -name 'fabric-api-*.jar' -print -quit)"
+          if ! jar tf "$fabric_api" | grep -q 'fabric-client-gametest-api-v1'; then
+            curl --fail --location --retry 3 \
+              "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-client-gametest-api-v1/0.170.0%2B26.3/fabric-client-gametest-api-v1-0.170.0%2B26.3.jar" \
+              --output run/mods/fabric-client-gametest-api-v1-0.170.0+26.3.jar
+          fi
+          jar tf run/mods/fabric-client-gametest-api-v1-0.170.0+26.3.jar 2>/dev/null | grep -q 'fabric.mod.json' || \
+            jar tf "$fabric_api" | grep -q 'fabric-client-gametest-api-v1'
+
       - name: Install software OpenGL support
         run: |
           sudo apt-get update
@@ -79,7 +92,7 @@ jobs:
         with:
           mc: "26.3"
           modloader: fabric
-          mc-runtime-test: none
+          mc-runtime-test: fabric
           java: "25"
           fabric-api: "none"
           xvfb: "true"
