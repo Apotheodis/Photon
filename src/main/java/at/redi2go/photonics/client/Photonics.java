@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client;
 
 import java.nio.file.Path;
+import at.redi2go.photonics.client.config.PhotonicsConfig;
 import java.util.Objects;
 import java.util.function.Consumer;
 import net.fabricmc.api.ModInitializer;
