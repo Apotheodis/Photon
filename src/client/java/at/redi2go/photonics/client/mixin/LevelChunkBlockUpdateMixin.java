@@ -1,5 +1,6 @@
 package at.redi2go.photonics.client.mixin;
 
+import at.redi2go.photonics.client.PhotonicsClientDiagnostics;
 import at.redi2go.photonics.client.render.PhotonicsRenderer;
 import at.redi2go.photonics.client.rendering.world.WorldRegistry;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,6 +28,7 @@ public abstract class LevelChunkBlockUpdateMixin {
         Level level = ((LevelChunk) (Object) this).getLevel();
         if (!(level instanceof ClientLevel)) return;
 
+        PhotonicsClientDiagnostics.recordBlockUpdateMixinCall();
         WorldRegistry registry = PhotonicsRenderer.worldRegistry();
         if (registry != null) registry.onBlockUpdate(level, position, newState);
     }

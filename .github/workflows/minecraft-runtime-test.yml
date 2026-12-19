@@ -16,7 +16,7 @@ permissions:
 jobs:
   client-runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -64,6 +64,16 @@ jobs:
             echo "Verified mod metadata: $mod"
           done
 
+      - name: Install software OpenGL support
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils
+
+      - name: Verify Xvfb GLX renderer
+        run: xvfb-run --auto-servernum glxinfo -B
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+
       - name: Launch Minecraft 26.3 with Fabric
         uses: headlesshq/mc-runtime-test@5.1.0
         with:
@@ -73,4 +83,32 @@ jobs:
           java: "25"
           fabric-api: "none"
           xvfb: "true"
+          headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true"'
           cache-mc: "github"
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: "llvmpipe"
+
+      - name: Verify Photonics client runtime probe result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="run/logs/latest.log"
+          test -f "$log_file"
+          if grep -Fq "Photonics client runtime test failed:" "$log_file"; then
+            echo "Photonics client runtime probe reported a failure."
+            exit 1
+          fi
+          grep -F "Client runtime test passed: integrated-server block update reached the client" "$log_file"
+
+      - name: Upload Minecraft client logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-26.3-client-logs
+          path: |
+            run/logs/
+            run/crash-reports/
+            run/screenshots/
+          if-no-files-found: warn

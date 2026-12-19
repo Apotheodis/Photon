@@ -208,3 +208,21 @@ The registry uses a fixed 4,096-section buffer and skips further sections after 
 A client-only `LevelChunkBlockUpdateMixin` injects at the return of Minecraft 26.3 `LevelChunk.setBlockState(BlockPos, BlockState, int)`. When the call reports a successful change and the owning level is a ClientLevel, it forwards the new state to `WorldRegistry.onBlockUpdate`. The mixin is registered in `photonics.client.mixins.json`.
 
 The handler uses the new 26.3 nullable previous-state return contract: a null return means no block-state change and is ignored. Compilation and Mixin metadata validation are required before merge; actual injection application and live chunk updates still require a client launch.
+
+
+## PR #45 — real-client WorldRegistry regression test (current branch)
+
+The CI client workflow uses the MC-Runtime-Test helper to enter a singleplayer
+world and a Photonics client-tick probe enabled by
+`-Dphotonics.runtimeTest=true`. The probe chooses an air block in a loaded
+section, schedules a diamond-block placement on the integrated server thread,
+waits for the clientbound update, verifies the client state, and checks a
+monotonic diagnostic counter incremented by `LevelChunkBlockUpdateMixin`.
+The workflow requires an explicit pass marker and uploads logs/crash reports.
+
+The workflow installs Mesa llvmpipe and verifies that Xvfb exposes GLX, but
+Minecraft/LWJGL still reports `Couldn't find matching GLX visual` when creating
+its own OpenGL context. The successful probe therefore validates client boot,
+Iris/Sodium mod loading, integrated world creation, block update packets, and
+the LevelChunk Mixin only. GPU-backed Iris lifecycle, uploads, shader
+compilation, shaderpack rendering, Vulkan, and GI output remain unverified.
