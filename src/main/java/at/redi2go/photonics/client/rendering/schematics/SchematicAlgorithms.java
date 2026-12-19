@@ -1,11 +1,11 @@
 package at.redi2go.photonics.client.rendering.schematics;
 
 /** CPU-side air-region packing and greedy rectangular-prism optimization. */
-final class SchematicAlgorithms {
+public final class SchematicAlgorithms {
     private SchematicAlgorithms() {
     }
 
-    static boolean canOcclude(Schematic schematic) {
+    public static boolean canOcclude(Schematic schematic) {
         for (int z = 0; z < schematic.getDepth(); z++) {
             for (int y = 0; y < schematic.getHeight(); y++) {
                 if (AirEntry.isAirEntry(schematic.getUncheckedEntry(0, y, z))
