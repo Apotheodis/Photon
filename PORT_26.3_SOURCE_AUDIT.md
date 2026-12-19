@@ -212,6 +212,17 @@ The handler uses the new 26.3 nullable previous-state return contract: a null re
 
 ## PR #45 — real-client WorldRegistry regression test (current branch)
 
-The CI client workflow now enables Fabric's client GameTest runner rather than relying only on the generic MC-Runtime-Test world-join helper. Photonics registers a client GameTest that creates a singleplayer world, waits for client chunks, changes a block on the integrated server, waits for the block update packet, verifies the new state on the client, and asserts that the LevelChunk block-update Mixin executed. Runtime diagnostics expose a monotonic counter for successful client block-update injections.
+The CI client workflow uses the MC-Runtime-Test helper to enter a singleplayer
+world and a Photonics client-tick probe enabled by
+`-Dphotonics.runtimeTest=true`. The probe chooses an air block in a loaded
+section, schedules a diamond-block placement on the integrated server thread,
+waits for the clientbound update, verifies the client state, and checks a
+monotonic diagnostic counter incremented by `LevelChunkBlockUpdateMixin`.
+The workflow requires an explicit pass marker and uploads logs/crash reports.
 
-This exercises actual Minecraft 26.3/Fabric/Iris/Sodium/Photonics startup and block-update Mixin behavior in a launched client. The hosted Xvfb runner reports no usable GLX visual and fails to create an OpenGL backend, so the test cannot validate Iris GPU pipeline initialization, GPU uploads, shader compilation, screenshots, or rendered output. A real GPU-backed OpenGL/Vulkan run remains required.
+The workflow installs Mesa llvmpipe and verifies that Xvfb exposes a GLX
+renderer before launching. This allows a software OpenGL context but is not
+hardware acceleration. It can validate client boot, Iris/Sodium bootstrap,
+integrated world creation, block update packets, and the LevelChunk Mixin.
+It does not prove physical GPU behavior, Vulkan, shader compilation,
+shaderpack rendering, or GI output.
