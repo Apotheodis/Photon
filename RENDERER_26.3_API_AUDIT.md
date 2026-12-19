@@ -89,6 +89,28 @@ Tests use backend-interface proxies to verify both resource types are registered
 
 **Important unresolved capability:** Iris' public backend interface exposes storage-image allocation and compute-pipeline creation, but this adapter does not yet verify per-format atomic storage-image support. The lifecycle's atomic-image capability must remain false until the OpenGL and Vulkan paths are independently probed against the actual integer image format and device limits. The adapter also does not create or dispatch compute pipelines yet.
 
+## Compute pipeline ownership and dispatch
+
+The allocator now creates Iris compute pipelines through
+`RenderBackend.createComputePipeline(name, PatchedShader, ProgramSamplers, DrawUniforms)`.
+The returned `IrisComputePipelineHandle` is registered with the renderer lifecycle
+and is bound to the generation in which it was created.
+
+- Workgroup counts are validated before dispatch.
+- Dispatch and pipeline-local-size queries are render-thread guarded.
+- Dispatch is rejected until the lifecycle is active and after the owning
+  generation has been invalidated.
+- A compute dispatch failure marks the generation failed and triggers reverse-
+  order cleanup, including closing the compute pipeline and previously allocated
+  images/buffers.
+- The handle is idempotently closed by lifecycle teardown.
+
+The implementation uses Iris' `ComputePipeline.dispatch(Vector3i, FilledIndirectPointer)`
+contract. It does not yet create Photonics compute shader sources or dispatch any
+ReSTIR, voxelization, or denoising kernels. Shader binding layouts, sampler
+ownership, dispatch dimensions, and barriers still require integration with
+actual Photonics shader programs.
+
 ## Current validation boundary
 
 Configuration parsing, registry-backed light catalog expansion, state-aware LightList lookup, and the debug-entry source compile are CI-verified. The debug accessor still needs a launched client. No Photonics renderer lifecycle, GPU resource allocation, Iris/Sodium rendering hook, voxel pass, shader compilation, ReSTIR GI, SVGF denoising, or in-game rendering behavior is currently verified.
