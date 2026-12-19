@@ -26,8 +26,10 @@ class MappingInventoryTests(unittest.TestCase):
             )
             mojang = root / "client.txt"
             mojang.write_text(
+                "# mapping metadata comment\n"
                 "net.minecraft.Example -> a:\n"
-                "    void run() -> x\n"
+                "    # class metadata comment\n"
+                "    1:1:void run() -> x\n"
                 "    int count -> y\n",
                 encoding="utf-8",
             )
