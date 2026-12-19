@@ -5,10 +5,13 @@ import java.util.List;
 import java.util.Map;
 
 public class MagicaVox {
-   public static ByteOrder BYTE_ORDER = ByteOrder.LITTLE_ENDIAN;
-   public static MagicaVox.Palette DEFAULT_PALETTE = new MagicaVox.Palette();
+   public static final ByteOrder BYTE_ORDER = ByteOrder.LITTLE_ENDIAN;
+   public static final MagicaVox.Palette DEFAULT_PALETTE = new MagicaVox.Palette();
 
    public static int packNormalized(float[] unpacked) {
+      if (unpacked == null || unpacked.length < 4) {
+         throw new IllegalArgumentException("RGBA color must contain four components");
+      }
       int xByte = Math.round(clamp(unpacked[0]) * 255.0F);
       int yByte = Math.round(clamp(unpacked[1]) * 255.0F);
       int zByte = Math.round(clamp(unpacked[2]) * 255.0F);
@@ -302,14 +305,17 @@ public class MagicaVox {
       public int[] colors;
 
       public int get(int i) {
+         if (this.colors == null) throw new IllegalStateException("Palette has no color table");
          return this.colors[this.index(i)];
       }
 
       public void set(int i, int color) {
+         if (this.colors == null) throw new IllegalStateException("Palette has no color table");
          this.colors[this.index(i)] = color;
       }
 
       private int index(int i) {
+         if (i < 1 || i > 256) throw new IndexOutOfBoundsException("Palette index must be in [1, 256]");
          return i - 1;
       }
    }
@@ -336,11 +342,22 @@ public class MagicaVox {
       }
 
       public void set(int x, int y, int z, int paletteIndex) {
+         if (paletteIndex < 0 || paletteIndex > 255) {
+            throw new IllegalArgumentException("VOX palette index must fit an unsigned byte");
+         }
          this.voxels[this.index(x, y, z)] = (byte)paletteIndex;
       }
 
       private int index(int x, int y, int z) {
-         return y * this.size.depth * this.size.width + z * this.size.width + x;
+         if (this.size == null || this.voxels == null) {
+            throw new IllegalStateException("Voxel dimensions and data must be initialized");
+         }
+         if (x < 0 || x >= this.size.width || y < 0 || y >= this.size.height
+            || z < 0 || z >= this.size.depth) {
+            throw new IndexOutOfBoundsException("VOX coordinate is outside model bounds");
+         }
+         return Math.toIntExact((long)y * this.size.depth * this.size.width
+            + (long)z * this.size.width + x);
       }
    }
 }
