@@ -34,9 +34,12 @@ probe does not pass. Logs and crash reports are uploaded as an artifact.
 
 This exercises the real Minecraft/Fabric/Iris/Sodium/Photonics loader stack,
 singleplayer world creation, chunk delivery, server-to-client block updates,
-and the LevelChunk Mixin. The workflow installs Mesa software rendering and
-checks the Xvfb GLX renderer before launching. This is software OpenGL, not a
-physical GPU, and it does not prove Vulkan compatibility or performance.
+and the LevelChunk Mixin. The workflow installs Mesa llvmpipe and verifies that Xvfb's GLX stack responds.
+However, the Minecraft/LWJGL client currently still reports `Couldn't find
+matching GLX visual` when creating its own OpenGL context. The runtime probe
+therefore validates world and block-update logic but does not yet validate
+Photonics' GPU-backed Iris lifecycle or rendered pixels. This is not hardware
+OpenGL and does not prove Vulkan compatibility or performance.
 
 No shaderpack is loaded yet. Photonics still has no active voxel/GI render
 pass, so ReSTIR GI, temporal/spatial reservoir reuse, and SVGF cannot yet be
