@@ -52,12 +52,13 @@ jobs:
           curl --fail --location --retry 3 \
             "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0%2B26.3/fabric-api-0.170.0%2B26.3.jar" \
             --output run/mods/fabric-api-0.170.0+26.3.jar
-          curl --fail --location --retry 3 \
-            "https://api.modrinth.com/maven/modrinth/YL57xq9U/fvZhQOqk/YL57xq9U-fvZhQOqk.jar" \
-            --output run/mods/iris-1.12.3+26.3.jar
-          curl --fail --location --retry 3 \
-            "https://api.modrinth.com/maven/modrinth/AANobbMI/WpLMZKBh/AANobbMI-WpLMZKBh.jar" \
-            --output run/mods/sodium-0.9.4+26.3.jar
+          for entry in "fvZhQOqk iris-1.12.3+26.3.jar" "WpLMZKBh sodium-0.9.4+26.3.jar"; do
+            read -r version_id filename <<< "$entry"
+            download_url="$(curl --fail --silent --show-error --location --retry 3 \
+              "https://api.modrinth.com/v2/version/${version_id}" | \
+              python3 -c 'import json,sys; data=json.load(sys.stdin); print(next(item["url"] for item in data["files"] if item.get("primary")))')"
+            curl --fail --location --retry 3 "$download_url" --output "run/mods/$filename"
+          done
           for mod in run/mods/fabric-api-*.jar run/mods/iris-*.jar run/mods/sodium-*.jar; do
             jar tf "$mod" | grep -q 'fabric.mod.json'
             echo "Verified mod metadata: $mod"
