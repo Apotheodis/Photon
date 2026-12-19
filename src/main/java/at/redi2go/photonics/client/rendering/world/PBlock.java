@@ -124,9 +124,6 @@ public final class PBlock implements MemoryOwner {
     /** Absolute block index in the shared storage-buffer arena; slot zero is reserved. */
     public synchronized int getIndex() {
         if (blockMemory == null) throw new IllegalStateException("Block is not allocated");
-        if (blockMemory.begin % BYTE_SIZE != 0) {
-            throw new IllegalStateException("Block memory is not aligned to its record size");
-        }
         return blockMemory.begin / BYTE_SIZE;
     }
 
