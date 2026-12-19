@@ -3,7 +3,8 @@
   "minVersion": "0.8",
   "package": "at.redi2go.photonics.client.mixin",
   "client": [
-    "DebugScreenOverlayAccessor"
+    "DebugScreenOverlayAccessor",
+    "ShaderPropertiesMixin"
   ],
   "injectors": {
     "defaultRequire": 1
