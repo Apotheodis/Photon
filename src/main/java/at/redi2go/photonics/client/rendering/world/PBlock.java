@@ -23,6 +23,8 @@ public final class PBlock implements MemoryOwner {
     public volatile boolean canOcclude;
 
     private volatile Supplier<Schematic> compiledSchematicSupplier;
+    private final int[] compiledSchematicData = new int[BLOCK_SIZE * BLOCK_SIZE * BLOCK_SIZE];
+    private boolean hasCompiledSchematic;
     private MemoryRegion blockMemory;
     private int timesUsed;
     private volatile boolean needsUpdate;
@@ -80,32 +82,29 @@ public final class PBlock implements MemoryOwner {
         if (!needsUpdate) return false;
         if (blockMemory == null) throw new IllegalStateException("Cannot update an unallocated block");
 
-        Schematic schematic = null;
         Supplier<Schematic> supplier = compiledSchematicSupplier;
         if (supplier != null) {
-            schematic = supplier.get();
-            if (schematic != null) {
-                if (schematic.getState() == Schematic.UNINITIALIZED) {
-                    throw new IllegalStateException("Compiled block schematic must be initialized before upload");
-                }
-                canOcclude = SchematicAlgorithms.canOcclude(schematic);
-            } else {
-                canOcclude = false;
+            Schematic schematic = supplier.get();
+            if (schematic == null) {
+                throw new IllegalStateException("Compiled block schematic supplier returned null");
             }
+            if (schematic.getState() == Schematic.UNINITIALIZED) {
+                throw new IllegalStateException("Compiled block schematic must be initialized before upload");
+            }
+            int[] data = schematic.getData();
+            if (data.length != compiledSchematicData.length) {
+                throw new IllegalStateException("Compiled block schematic must contain exactly 16^3 entries");
+            }
+            System.arraycopy(data, 0, compiledSchematicData, 0, data.length);
+            hasCompiledSchematic = true;
+            canOcclude = SchematicAlgorithms.canOcclude(schematic);
         }
 
         IntBuffer output = blockMemory.getBuffer().asIntBuffer();
         output.put(blockId);
         output.put(emissionColor);
-        if (schematic == null) {
-            for (int i = 0; i < BLOCK_SIZE * BLOCK_SIZE * BLOCK_SIZE; i++) output.put(0);
-        } else {
-            int[] data = schematic.getData();
-            if (data.length != BLOCK_SIZE * BLOCK_SIZE * BLOCK_SIZE) {
-                throw new IllegalStateException("Compiled block schematic must contain exactly 16^3 entries");
-            }
-            output.put(data);
-        }
+        if (hasCompiledSchematic) output.put(compiledSchematicData);
+        else for (int i = 0; i < compiledSchematicData.length; i++) output.put(0);
 
         compiledSchematicSupplier = null;
         needsUpdate = false;
