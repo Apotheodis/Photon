@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 public final class PhotonicsClientRuntimeTest {
     private static final AtomicBoolean INSTALLED = new AtomicBoolean();
     private static final AtomicBoolean UPDATE_REQUESTED = new AtomicBoolean();
+    private static final AtomicBoolean FINISHED = new AtomicBoolean();
 
     private static volatile BlockPos targetPosition;
     private static volatile long baselineMixinCalls;
@@ -37,7 +38,7 @@ public final class PhotonicsClientRuntimeTest {
     }
 
     private static void tick(Minecraft client) {
-        if (client.level == null || client.player == null) {
+        if (FINISHED.get() || client.level == null || client.player == null) {
             return;
         }
 
@@ -74,6 +75,7 @@ public final class PhotonicsClientRuntimeTest {
                 return;
             }
 
+            if (!FINISHED.compareAndSet(false, true)) return;
             Photonics.info(
                 "Client runtime test passed: integrated-server block update reached the client and "
                     + "LevelChunkBlockUpdateMixin ran ({} -> {}).",
@@ -104,6 +106,7 @@ public final class PhotonicsClientRuntimeTest {
     }
 
     private static void fail(Minecraft client, String message) {
+        if (!FINISHED.compareAndSet(false, true)) return;
         Photonics.error("Photonics client runtime test failed: " + message, new IllegalStateException(message));
         client.stop();
         throw new IllegalStateException(message);
