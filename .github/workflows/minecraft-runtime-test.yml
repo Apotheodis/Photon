@@ -178,6 +178,9 @@ jobs:
             exit 1
           fi
           grep -F "Client runtime test passed: integrated-server block update reached the client" "$log_file"
+          mkdir -p run/diagnostics
+          resolved_log="$(readlink -f "$log_file")"
+          cp "$resolved_log" run/diagnostics/latest.log
 
       - name: Upload Minecraft client logs
         if: always()
@@ -186,6 +189,7 @@ jobs:
           name: minecraft-26.3-client-logs
           path: |
             run/logs/
+            run/diagnostics/
             run/crash-reports/
             run/screenshots/
             run/hs_err_pid*.log
