@@ -6,7 +6,7 @@ This directory documents the recovered Photonics 0.3.4 source baseline for migra
 
 ## Obtain the recovered archive
 
-The verified clean recovery is published as the GitHub Actions artifact **photonics-26.3-recovered-source** from workflow run [#5](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50467211408). Download it from that run's Artifacts section and use the clean inner ZIP. The artifact is currently scheduled to expire on **2027-01-02**.
+The latest verified recovery is published as the GitHub Actions artifact **photonics-26.3-recovered-source** from [workflow run #25](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50471021438). Artifact ID `17302508180`, outer artifact SHA-256 `001cc95feb35375033916336f77b8d0afd54aab2369d04d3fa5d4973743a0adc`; it expires **2027-03-19**. Download it from that run's Artifacts section and use the clean inner ZIP.
 
 - Recovery workflow source commit: `42fef095221bb6302fea6e776ee39c3520f27f67`
 - GitHub artifact ID: `17301577042`
@@ -16,6 +16,13 @@ The verified clean recovery is published as the GitHub Actions artifact **photon
 - Clean inner source ZIP SHA-256: `a0deefd0ca8e3a105c30b8af3b220480652a1b92e1be829cc428c5f3ce94231a`
 
 The inner archive has 340 ZIP entries (282 files): 142 Java files, 88 shader files, and 27 `.vox` resources. Java source and runtime resources remain in their separate original source/resource trees.
+
+The source-recovery workflow also publishes two migration artifacts from [run #25](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50471021438):
+
+- **photonics-1.21.11-mapping-baseline** — artifact ID `17302892261`, SHA-256 `8d60251c153a48cb9b6bafb1b9a715ec30a72378efc028f85f4e1d32168d42c1`; contains the CSV and mapping report.
+- **photonics-1.21.11-named-source** — artifact ID `17302912277`, SHA-256 `942631710bf15774723d24de97ad6d55a618f7893032ff05024f55f977e99342`; contains 142 mechanically renamed Java files, 140 original runtime resources, the mapping CSV, mapping report, and remap report. A post-transform scan confirmed no intermediary identifiers remain in the Java tree.
+
+Both migration artifacts expire 2027-03-19. All 460 unique source identifiers resolve to Mojang 1.21.11 names. This is a named 1.21.11 source baseline only, not a 26.3 API compatibility report or build-ready port.
 
 ## How to use this reference
 
