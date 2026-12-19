@@ -23,13 +23,13 @@ public final class BlockStateKeyCodec {
         StringBuilder builder = new StringBuilder(
             BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath()
         );
-        state.getValues().entrySet().stream()
-            .filter(entry -> !DEFAULT_PROPERTIES.contains(entry.getKey().getName().toLowerCase(Locale.ROOT)))
-            .sorted(Comparator.comparing(entry -> entry.getKey().getName()))
-            .forEach(entry -> builder.append('-')
-                .append(entry.getKey().getName().toLowerCase(Locale.ROOT))
+        state.getValues()
+            .filter(value -> !DEFAULT_PROPERTIES.contains(value.property().getName().toLowerCase(Locale.ROOT)))
+            .sorted(Comparator.comparing(value -> value.property().getName()))
+            .forEach(value -> builder.append('-')
+                .append(value.property().getName().toLowerCase(Locale.ROOT))
                 .append('_')
-                .append(entry.getValue().toString().toLowerCase(Locale.ROOT)));
+                .append(value.value().toString().toLowerCase(Locale.ROOT)));
         return builder.toString();
     }
 
