@@ -80,6 +80,17 @@ public final class IrisGpuResourceAllocator {
         return buffer;
     }
 
+    public IrisMemoryManager createMemoryManager(String name, int byteCapacity) {
+        if (byteCapacity < 1) throw new IllegalArgumentException("Memory arena capacity must be positive");
+        GpuBuffer buffer = createStorageBuffer(name, byteCapacity, null);
+        try {
+            return lifecycle.own(new IrisMemoryManager(buffer));
+        } catch (RuntimeException | Error failure) {
+            lifecycle.fail(failure);
+            throw failure;
+        }
+    }
+
     public ComputePipeline createComputePipeline(
         String name,
         PatchedShader source,
