@@ -8,7 +8,6 @@ import at.redi2go.photonics.client.config.lights.block.LightBlock;
 import at.redi2go.photonics.client.config.lights.predicate.LightPredicate;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,6 +40,8 @@ public final class ShaderPackLights implements LightsProvider, Variable.Owner {
 
     public void setShaderPack(ShaderPack pack) {
         shaderPack = Objects.requireNonNull(pack, "pack");
+        if (defines == null) defines = new LightDefines();
+        if (lights == null) lights = new LinkedHashMap<>();
         revision++;
         defines.setOwner(this);
     }
@@ -90,23 +91,11 @@ public final class ShaderPackLights implements LightsProvider, Variable.Owner {
     }
 
     public static ShaderPackLights parse(String contents, ShaderPack pack) {
-        String[] lines = contents.split("\\R", -1);
-        int start = -1;
-        for (int index = lines.length - 1; index >= 0; index--) {
-            if (lines[index].startsWith("{")) {
-                start = index;
-                break;
-            }
-        }
-
-        ShaderPackLights parsed;
-        if (start < 0) {
-            parsed = new ShaderPackLights();
-        } else {
-            String json = String.join("\n", Arrays.copyOfRange(lines, start, lines.length)).replace('`', '"');
-            parsed = PhotonicsConfig.fromJson(json, ShaderPackLights.class);
-            if (parsed == null) parsed = new ShaderPackLights();
-        }
+        String json = ShaderPackPropertiesJson.extract(contents).orElse(null);
+        ShaderPackLights parsed = json == null
+            ? new ShaderPackLights()
+            : PhotonicsConfig.fromJson(json, ShaderPackLights.class);
+        if (parsed == null) parsed = new ShaderPackLights();
         parsed.setShaderPack(pack);
         return parsed;
     }
