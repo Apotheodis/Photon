@@ -77,8 +77,8 @@ public final class Photonics implements ModInitializer {
                     .setStyle(Style.EMPTY.withColor(ChatFormatting.WHITE))
             );
 
-        Minecraft.getInstance()
-            .getChatListener()
+        Minecraft.getInstance().gui
+            .chatListener()
             .handleSystemMessage(status, true);
     }
 }
