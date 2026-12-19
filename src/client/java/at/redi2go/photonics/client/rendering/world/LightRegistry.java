@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import at.redi2go.photonics.client.rendering.world.position.PBlockPos;
+import at.redi2go.photonics.client.rendering.world.position.PChunkPos;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -26,8 +30,8 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 /**
- * Client-side traced-light collection and GPU record staging.
- * Spatial light binning and shader-pack light providers are separate follow-up work.
+ * Client-side traced-light collection, GPU record staging, and optional
+ * incremental spatial light-bin compilation.
  */
 public final class LightRegistry implements AutoCloseable {
     private static final int LIGHT_FLOATS = 12;
@@ -38,6 +42,9 @@ public final class LightRegistry implements AutoCloseable {
     private final IrisMemoryManager mappingMemoryManager;
     private final SimpleMemoryOwner lightsMemory;
     private final SimpleMemoryOwner mappingMemory;
+    private final LightBinner lightBinner;
+    private final IrisMemoryManager registryMemoryManager;
+    private final SimpleMemoryOwner registryMemory;
     private final Map<Long, LightInstance> tracedLightPositions = new ConcurrentHashMap<>();
     private final PhotonicsConfig.Observer<LightList> lightListObserver;
 
@@ -48,6 +55,14 @@ public final class LightRegistry implements AutoCloseable {
     private volatile boolean closed;
 
     public LightRegistry(IrisGpuResourceAllocator allocator, int maxLights) {
+        this(allocator, maxLights, null);
+    }
+
+    public LightRegistry(
+        IrisGpuResourceAllocator allocator,
+        int maxLights,
+        LightBinningSettings binningSettings
+    ) {
         Objects.requireNonNull(allocator, "allocator");
         if (maxLights < 1 || maxLights > Short.MAX_VALUE) {
             throw new IllegalArgumentException("maxLights must be in [1, 32767]");
@@ -67,6 +82,23 @@ public final class LightRegistry implements AutoCloseable {
         this.mappingMemory = new SimpleMemoryOwner(
             mappingMemoryManager.memory(), mappingMemoryManager.memory().getCapacity()
         );
+        if (binningSettings == null) {
+            this.lightBinner = null;
+            this.registryMemoryManager = null;
+            this.registryMemory = null;
+        } else {
+            this.lightBinner = new LightBinner(
+                maxLights,
+                binningSettings.maxLightsPerNode(),
+                binningSettings.nodeSize(),
+                binningSettings.worldSize()
+            );
+            int registryBytes = Math.multiplyExact(lightBinner.requiredBufferInts(), Integer.BYTES);
+            this.registryMemoryManager = allocator.createMemoryManager("photonics:light_registry", registryBytes);
+            this.registryMemory = new SimpleMemoryOwner(
+                registryMemoryManager.memory(), registryMemoryManager.memory().getCapacity()
+            );
+        }
         this.lightListObserver = PhotonicsConfig.observe(
             config -> PhotonicsConfig.getLightList(),
             this::onLightListChanged
@@ -156,8 +188,27 @@ public final class LightRegistry implements AutoCloseable {
      * after chunk updates and before uploading on the render thread.
      */
     public synchronized int compileRegistry(Level level, Vector3f cameraPosition) {
+        return compileRegistry(
+            level,
+            cameraPosition,
+            new PBlockPos(0, 0, 0),
+            new PBlockPos(0, 0, 0),
+            chunk -> false
+        );
+    }
+
+    public synchronized int compileRegistry(
+        Level level,
+        Vector3f cameraPosition,
+        PBlockPos currentOffset,
+        PBlockPos previousOffset,
+        Predicate<PChunkPos> chunkEmpty
+    ) {
         if (closed || level == null) return 0;
         Objects.requireNonNull(cameraPosition, "cameraPosition");
+        Objects.requireNonNull(currentOffset, "currentOffset");
+        Objects.requireNonNull(previousOffset, "previousOffset");
+        Objects.requireNonNull(chunkEmpty, "chunkEmpty");
 
         tracedLightPositions.entrySet().removeIf(
             entry -> !level.hasChunkAt(BlockPos.of(entry.getKey()))
@@ -170,20 +221,18 @@ public final class LightRegistry implements AutoCloseable {
             candidates = new ArrayList<>(candidates.subList(0, maxLights));
         }
 
-        Map<Long, LightInstance> previousByPosition = new ConcurrentHashMap<>();
         LightInstance[] previous = tracedLights;
-        for (LightInstance light : previous) previousByPosition.put(light.blockPositionKey(), light);
-
-        int[] mapping = new int[maxLights];
-        Arrays.fill(mapping, -1);
         LightInstance[] current = new LightInstance[candidates.size()];
-        for (int i = 0; i < candidates.size(); i++) {
-            LightInstance candidate = candidates.get(i);
-            LightInstance old = previousByPosition.get(candidate.blockPositionKey());
-            if (old != null && old.type() == candidate.type() && old.index() >= 0 && old.index() < maxLights) {
-                mapping[old.index()] = i;
-            }
-            current[i] = candidate.withIndex(i);
+        for (int i = 0; i < candidates.size(); i++) current[i] = candidates.get(i).withIndex(i);
+
+        int[] mapping;
+        if (lightBinner != null) {
+            mapping = lightBinner.remapLights(previous, current, previousOffset);
+            IntBuffer registryOutput = registryMemory.getMemory().getBuffer().asIntBuffer();
+            lightBinner.compile(current, currentOffset, previousOffset, chunkEmpty, registryOutput);
+            registryMemoryManager.memory().queueUpload(registryMemory);
+        } else {
+            mapping = createLightMapping(previous, current);
         }
 
         writeLightRecords(current);
@@ -191,6 +240,21 @@ public final class LightRegistry implements AutoCloseable {
         tracedLights = current;
         lightCount = current.length;
         return lightCount;
+    }
+
+    private int[] createLightMapping(LightInstance[] previous, LightInstance[] current) {
+        Map<Long, LightInstance> previousByPosition = new ConcurrentHashMap<>();
+        for (LightInstance light : previous) previousByPosition.put(light.blockPositionKey(), light);
+        int[] mapping = new int[maxLights];
+        Arrays.fill(mapping, -1);
+        for (int i = 0; i < current.length; i++) {
+            LightInstance old = previousByPosition.get(current[i].blockPositionKey());
+            if (old != null && old.type() == current[i].type()
+                && old.index() >= 0 && old.index() < maxLights) {
+                mapping[old.index()] = i;
+            }
+        }
+        return mapping;
     }
 
     private void writeLightRecords(LightInstance[] lights) {
@@ -218,11 +282,30 @@ public final class LightRegistry implements AutoCloseable {
         output.position(0);
         for (int i = 0; i < maxLights; i++) output.put(i);
         mappingMemoryManager.memory().queueUpload(mappingMemory);
+        if (lightBinner != null) lightBinner.reset();
     }
 
     public boolean upload() {
         if (closed) return true;
-        return lightsMemoryManager.upload() & mappingMemoryManager.upload();
+        boolean uploaded = lightsMemoryManager.upload() & mappingMemoryManager.upload();
+        if (registryMemoryManager != null) uploaded &= registryMemoryManager.upload();
+        return uploaded;
+    }
+
+    public boolean isLightBinningEnabled() {
+        return lightBinner != null;
+    }
+
+    public GpuBuffer lightsBuffer() {
+        return lightsMemoryManager.buffer();
+    }
+
+    public GpuBuffer mappingBuffer() {
+        return mappingMemoryManager.buffer();
+    }
+
+    public GpuBuffer registryBuffer() {
+        return registryMemoryManager == null ? null : registryMemoryManager.buffer();
     }
 
     public int totalLights() {
@@ -279,5 +362,9 @@ public final class LightRegistry implements AutoCloseable {
         mappingMemory.free(mappingManager);
         lightsMemoryManager.close();
         mappingMemoryManager.close();
+        if (registryMemoryManager != null) {
+            registryMemory.free(registryMemoryManager.memory());
+            registryMemoryManager.close();
+        }
     }
 }
