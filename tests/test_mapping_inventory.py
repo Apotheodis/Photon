@@ -12,7 +12,7 @@ class MappingInventoryTests(unittest.TestCase):
             source = root / "src"
             source.mkdir()
             (source / "Example.java").write_text(
-                "import net.minecraft.class_1; class Example { class_1 x; "
+                "import net.minecraft.class_1; class Example { class_1 x; class_4 z; "
                 "void call(){ method_2(); method_3(); field_3++; } }",
                 encoding="utf-8",
             )
