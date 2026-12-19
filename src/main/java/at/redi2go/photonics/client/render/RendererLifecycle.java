@@ -110,6 +110,19 @@ public final class RendererLifecycle implements AutoCloseable {
         }
     }
 
+    /** Verifies render-thread access without requiring an active generation. */
+    public void assertRenderThreadAccess() {
+        assertRenderThread();
+    }
+
+    /** Verifies that render callbacks may use the current generation. */
+    public void assertActive() {
+        assertRenderThread();
+        if (state != State.ACTIVE) {
+            throw new IllegalStateException("Renderer is not active (state: " + state + ")");
+        }
+    }
+
     /** Registers a Photonics-owned resource for reverse-order cleanup. */
     public <T extends AutoCloseable> T own(T resource) {
         assertCanOwnResources();
