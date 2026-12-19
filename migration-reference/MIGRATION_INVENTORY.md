@@ -26,7 +26,7 @@ A lexical scan of the 142 Java files found:
 | Intermediary methods (`method_####`) | 190 | 391 |
 | Intermediary fields (`field_####`) | 139 | 183 |
 
-These are token counts, not a guarantee that every token is a Minecraft symbol (some may occur in comments or generated/decompiled text). Resolve references against the exact 26.3 named game jar/mappings and compiler diagnostics; do not perform blind global substitutions.
+These are token counts, not a guarantee that every token is a Minecraft symbol (some may occur in comments or generated/decompiled text). Do not look for a 26.3 Yarn/intermediary mapping set: Minecraft 26.1+ ships unobfuscated Mojang-named code, and Fabric ended Yarn/intermediary mapping maintenance at 1.21.11. The correct bridge is to resolve the recovered 1.21.11 intermediary identifiers through the final 1.21.11 intermediary/Yarn mapping data (or migrate that 1.21.11 source to official Mojang names with Loom/Ravel), then manually reconcile the resulting named classes, methods, fields, descriptors, and behavior against the 26.3 named game code. This is a cross-version API/mixin migration, not a same-version mapping substitution. Never perform blind global replacements.
 
 ### Highest-frequency class identifiers
 
@@ -100,3 +100,11 @@ The existing CI scaffold proves only that the empty 26.3 project packages and it
 - Clean inner ZIP SHA-256: `a0deefd0ca8e3a105c30b8af3b220480652a1b92e1be829cc428c5f3ce94231a`
 - Original author/project: Redi2Go — https://github.com/Redi2Go/PhotonicEngine
 - Authorization: repository `Port_Authorization.txt`; all attribution and non-commercial restrictions apply.
+
+
+## Mapping transition facts
+
+- Fabric's official mapping migration guide states that 26.1 and later use unobfuscated Minecraft names and require migration from Yarn to Mojang mappings: https://docs.fabricmc.net/develop/porting/mappings/.
+- Fabric's 26.3 development guidance describes the new unobfuscated game names and current Loom/Gradle baseline: https://fabricmc.net/2026/09/15/263.html.
+- The final Yarn branch for the source baseline is `1.21.11`: https://github.com/FabricMC/yarn/tree/1.21.11.
+- Loom's mapping migration is only a starting aid. Mixin selectors, descriptors, changed methods, removed APIs, Iris/Sodium integration points, and rendering semantics still require manual review and compilation against 26.3.
