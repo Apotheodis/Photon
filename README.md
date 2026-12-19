@@ -44,3 +44,12 @@ See [PORT_26.3_SOURCE_AUDIT.md](PORT_26.3_SOURCE_AUDIT.md) and [DEFAULT_LIGHT_CA
 ## Attribution and authorization
 
 Photonics is an authorized port of work by Redi2Go. Preserve the original author's credit, the distinction between the original project and this port, the non-commercial restriction, and every other condition in [Port_Authorization.txt](Port_Authorization.txt). This project must not be presented or distributed as an independent replacement for the original work.
+
+
+## Automated Minecraft client smoke test
+
+The repository now includes a GitHub Actions workflow that launches Minecraft
+26.3 with Fabric, Fabric API, and the built Photonics JAR using HeadlessMC and
+a virtual display. See [MINECRAFT_RUNTIME_TESTING.md](MINECRAFT_RUNTIME_TESTING.md)
+for coverage and limitations. This is a real client boot/world-load check, not
+yet an Iris/Sodium shader-rendering test.
