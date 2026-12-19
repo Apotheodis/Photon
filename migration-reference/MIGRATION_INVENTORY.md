@@ -106,6 +106,12 @@ The existing CI scaffold proves only that the empty 26.3 project packages and it
 
 The source-recovery workflow now runs `tools/mapping_inventory.py` against the recovered Java tree. It downloads the pinned Fabric Intermediary 1.21.11 Tiny mapping and Mojang's 1.21.11 client ProGuard mappings, verifies both inputs (Git blob hash and Mojang SHA-1), runs the parser unit test, and uploads `photonics-1.21.11-mapping-baseline` with a 90-day retention. The CSV records identifier, occurrence count, Java file paths, mapped Mojang 1.21.11 owner/member names, descriptors, and unresolved/ambiguous state.
 
+## Verified mapping baseline results
+
+The latest CI mapping artifact resolves all 460 unique intermediary identifiers found in the 142 recovered Java files: 131/131 class IDs, 190/190 method IDs, and 139/139 field IDs. The parser matches method and field entries by owner, official member name, and JVM descriptor; it normalizes package-qualified official class names and resolves Mojang ProGuard types before descriptor comparison. The mapping CSV includes source paths and occurrence counts. Artifact: [workflow run #16](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50469981532), artifact ID `17302592070`, SHA-256 `7dda19f8ac57f34397967abc9bb09a7f9888a79ddc8f9b2ec3d489285307d5cd`, expires 2027-03-19.
+
+These are names for the 1.21.11 baseline, not evidence that the methods remain present or behave the same in 26.3.
+
 ## Mapping transition facts
 
 - Fabric's official mapping migration guide states that 26.1 and later use unobfuscated Minecraft names and require migration from Yarn to Mojang mappings: https://docs.fabricmc.net/develop/porting/mappings/.

@@ -4,7 +4,7 @@
 **Intended target:** Minecraft 26.3 / Fabric  
 **Binary inspected:** `Photonics-0.3.4 (1).jar` from this repository's `main` branch  
 **Recovered source:** successful Actions run #5 from the source-recovery workflow  
-**Current main commit at audit update:** `d7edeaa55fa1affe0a5a9a3832c5a480b92f6a13`  
+**Current main commit at audit update:** `216d7a7d6ce96068b0ceceec4e08db91616bfee5`  
 **Related source reference:** [DissipateIn/Photonics-1.20.1](https://github.com/DissipateIn/Photonics-1.20.1)  
 **Original project credit:** [Redi2Go/PhotonicEngine](https://github.com/Redi2Go/PhotonicEngine)
 
@@ -111,11 +111,19 @@ PR #4, [Record scaffold validation and source migration inventory](https://githu
 
 The recovered clean inner ZIP has been inventoried and documented under [`migration-reference/`](https://github.com/DissipateIn/Photonics-26.3/tree/main/migration-reference). It contains 142 Java files, 88 shader files, and 27 `.vox` resources. Its SHA-256 is `a0deefd0ca8e3a105c30b8af3b220480652a1b92e1be829cc428c5f3ce94231a`; the outer Actions artifact remains run [#5](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50467211408), artifact ID `17301577042`, expiring 2027-01-02. This archive is a migration reference only and is not part of the active build source set.
 
+## PR #5 and #6 — migration reference and mapping baseline
+
+PR #5, [Document recovered Photonics migration reference and inventory](https://github.com/DissipateIn/Photonics-26.3/pull/5), merged at `fc7e24e4a790bb275f27de265ec95736f6f8cfe2`. PR #6, [Generate 1.21.11-to-Mojang mapping baseline](https://github.com/DissipateIn/Photonics-26.3/pull/6), merged at `216d7a7d6ce96068b0ceceec4e08db91616bfee5`. Both PRs passed the build and source-recovery workflows before merge.
+
+The recovery workflow now produces a verified mapping baseline for the recovered 1.21.11 source. The latest successful mapping artifact is [`photonics-1.21.11-mapping-baseline`](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50469981532), artifact ID `17302592070`, SHA-256 `7dda19f8ac57f34397967abc9bb09a7f9888a79ddc8f9b2ec3d489285307d5cd`, expiring 2027-03-19. It resolves all 460 unique identifiers found in the 142 Java files: 131/131 classes, 190/190 methods, and 139/139 fields. Method/field resolution uses owner and JVM descriptor; the first name-only pass was discarded because it falsely marked overloads ambiguous.
+
+This report is a 1.21.11 source-name baseline only. It does not prove compatibility with 26.3; API, descriptor, behavior, and mixin migration remain required.
+
 ## Next implementation order
 
-1. **Source integration:** make the recovered source tree available as a clearly marked migration reference without treating decompiled output as build-ready code; preserve the authorization notice.
-2. **Mapping/API migration:** resolve the 131 intermediary class identifiers and the method/field identifiers, then port Minecraft APIs and mixin targets to 26.3 names/signatures.
-3. **Core bootstrap and configuration:** replace the two temporary no-op entrypoints with migrated metadata, configuration, and client initialization code.
+1. **Source integration:** completed as a documented, isolated migration reference; the decompiled source is not included in the active source set.
+2. **Mapping/API migration:** the 1.21.11 name baseline is complete (all 460 source identifiers resolved). Next, manually migrate APIs, descriptors, behavior, and mixin targets to 26.3 named classes/signatures.
+3. **Core bootstrap and configuration:** migrate the common entrypoint and configuration lifecycle incrementally; the common bootstrap is now in progress, while the client entrypoint remains a no-op scaffold.
 4. **Iris port:** migrate and validate the 16 Iris-facing mixins/API hooks against Iris 1.12.3, prioritizing enum, framebuffer, program, and pipeline integration.
 5. **Sodium port:** migrate and validate the five Sodium-facing hooks against Sodium 0.9.4, including terrain render-pass and voxel routing.
 6. **Shader validation:** compile Photonics core shaders and each supported patch family; preserve and test ReSTIR temporal/spatial reuse and denoising.

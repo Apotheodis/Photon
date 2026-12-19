@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "photonics",
   "version": "${version}",
-  "name": "Photonics 26.3 Port (Scaffold)",
-  "description": "Build scaffold only. The Photonics rendering implementation has not yet been ported to Minecraft 26.3.",
+  "name": "Photonics 26.3 Port (Work in Progress)",
+  "description": "The Photonics bootstrap is being migrated. Renderer, Iris/Sodium hooks, voxel passes, and GI pipeline are not yet active.",
   "authors": [
     "Redi2Go",
     "Essentuan",
