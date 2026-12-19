@@ -1,5 +1,6 @@
 package at.redi2go.photonics.client;
 
+import at.redi2go.photonics.client.config.PhotonicsConfigWatchThread;
 import net.fabricmc.api.ClientModInitializer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,7 @@ public final class PhotonicsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Photonics.setStatusMessageHandler(PhotonicsClient::sendStatusMessage);
+        PhotonicsConfigWatchThread.startWatcher();
         Photonics.LOGGER.warn(
             "Photonics client bootstrap initialized; rendering hooks are not active."
         );
