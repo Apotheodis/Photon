@@ -1,6 +1,5 @@
 package at.redi2go.photonics.client.rendering.schematics;
 
-import java.util.Arrays;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -121,9 +120,9 @@ public final class Schematic {
     }
 
     private static int hash(int value) {
+        value = (value >> 16 ^ value) * 73244475;
         value = (value >>> 16 ^ value) * 73244475;
-        value = (value >>> 16 ^ value) * 73244475;
-        return value >>> 16 ^ value;
+        return value >> 16 ^ value;
     }
 
     public int getUncheckedEntry(int x, int y, int z) {
