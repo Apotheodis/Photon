@@ -216,9 +216,10 @@ public final class LightBinner {
             blockPosition.y + nodeSize * 0.5F,
             blockPosition.z + nodeSize * 0.5F
         );
-        Comparator<LightInstance> comparator = Comparator.comparingDouble(
-            light -> light.type().luminanceFrom(light.position(), center)
-        );
+        Comparator<LightInstance> comparator = Comparator
+            .comparingDouble((LightInstance light) ->
+                light.type().luminanceFrom(light.position(), center))
+            .thenComparing(Comparator.comparingInt(LightInstance::index).reversed());
         PriorityQueue<LightInstance> sorted = new PriorityQueue<>(comparator);
 
         for (LightInstance light : lights) {
@@ -226,7 +227,7 @@ public final class LightBinner {
             if (luminance <= 0.001F) continue;
             if (sorted.size() < maxLightsPerNode) {
                 sorted.add(light);
-            } else if (luminance > sorted.peek().type().luminanceFrom(sorted.peek().position(), center)) {
+            } else if (comparator.compare(light, sorted.peek()) > 0) {
                 sorted.poll();
                 sorted.add(light);
             }
