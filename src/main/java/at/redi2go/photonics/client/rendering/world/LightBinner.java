@@ -115,7 +115,7 @@ public final class LightBinner {
             throw new IllegalArgumentException("Light radius must be finite and non-negative");
         }
 
-        int radius = (int) Math.ceil(radiusInBlocks / nodeSize);
+        int radius = Math.min(nodeCount, (int) Math.ceil(radiusInBlocks / nodeSize));
         LightNodePos start = position.toLightPos(nodeSize, previousOffset);
         LightNodePos end = new LightNodePos(start);
         start.sub(radius);
@@ -144,6 +144,7 @@ public final class LightBinner {
         Objects.requireNonNull(chunkEmpty, "chunkEmpty");
         Objects.requireNonNull(output, "output");
         if (lights.length > maxLights) throw new IllegalArgumentException("Light list exceeds configured maximum");
+        for (int i = 0; i < lights.length; i++) lights[i].setIndex(i);
         if (output.capacity() < regions.length) {
             throw new IllegalArgumentException("Registry output buffer is too small");
         }
@@ -215,7 +216,7 @@ public final class LightBinner {
             if (luminance <= 0.001F) continue;
             if (sorted.size() < maxLightsPerNode) {
                 sorted.add(light);
-            } else if (luminance > light.type().luminanceFrom(sorted.peek().position(), center)) {
+            } else if (luminance > sorted.peek().type().luminanceFrom(sorted.peek().position(), center)) {
                 sorted.poll();
                 sorted.add(light);
             }
