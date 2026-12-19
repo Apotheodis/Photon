@@ -130,14 +130,12 @@ public final class ShaderPackLights implements LightsProvider, Variable.Owner {
                 for (TagEntry entry : tags) {
                     Identifier identifier = Identifier.parse(entry.id().toString());
                     TagKey<Block> key = TagKey.create(Registries.BLOCK, identifier);
-                    BuiltInRegistries.BLOCK.getTag(key).ifPresent(holders -> {
-                        for (Holder<Block> holder : holders) {
-                            Block block = holder.value();
-                            if (!usedBlocks.contains(block)) {
-                                result.add(new ShaderPredicate(block, entry.propertyPredicates()));
-                            }
+                    for (Holder<Block> holder : BuiltInRegistries.BLOCK.getTagOrEmpty(key)) {
+                        Block block = holder.value();
+                        if (!usedBlocks.contains(block)) {
+                            result.add(new ShaderPredicate(block, entry.propertyPredicates()));
                         }
-                    });
+                    }
                 }
             }
             return List.copyOf(result);
