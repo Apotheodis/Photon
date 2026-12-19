@@ -48,7 +48,7 @@ def read_mojang(path: Path):
     current_owner = None
     with path.open(encoding="utf-8") as stream:
         for raw in stream:
-            if not raw.strip():
+            if not raw.strip() or raw.lstrip().startswith("#"):
                 continue
             if not raw[0].isspace():
                 match = CLASS_LINE.match(raw.rstrip("\n"))
