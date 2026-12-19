@@ -99,7 +99,7 @@ public abstract class Variable<T> {
             if (reader.peek() == JsonToken.STRING) {
                 String value = reader.nextString();
                 if (!value.isEmpty() && value.charAt(0) == VAR_CHAR) {
-                    return newVariable(value.substring(1));
+                    return (T) newVariable(value.substring(1));
                 }
                 return fromString(value);
             }
