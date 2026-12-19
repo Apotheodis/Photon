@@ -236,3 +236,13 @@ The runtime launches with `xvfb: false` and uses the Xorg display directly.
 This targets the previous mismatch where `glxinfo` succeeded under Xvfb but
 Minecraft/LWJGL could not select a matching GLX visual. The runtime client
 probe remains enabled and must pass alongside the GLX preflight.
+
+
+The first Xorg-dummy run confirms Minecraft can reach the LWJGL prelaunch
+check; the earlier GLX visual failure is gone. Sodium then rejects the
+HeadlessMC-instrumented LWJGL because its detected version string is empty,
+although the loaded patch-cache artifact path is explicitly
+`org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3.jar`, matching the required 3.4.3. The CI
+profile now uses Sodium's documented `-Dsodium.checks.issue2561=false`
+workaround only for this known HeadlessMC version-detection false positive.
+This flag is not part of normal user launch instructions.
