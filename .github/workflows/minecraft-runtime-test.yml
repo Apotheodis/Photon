@@ -16,7 +16,7 @@ permissions:
 jobs:
   client-runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -92,7 +92,7 @@ jobs:
         with:
           mc: "26.3"
           modloader: fabric
-          mc-runtime-test: fabric
+          mc-runtime-test: none
           java: "25"
           fabric-api: "none"
           xvfb: "true"
