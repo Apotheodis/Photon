@@ -12,6 +12,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Block;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class DefaultLightCatalogTest {
     @Test
     void originalCatalogDeserializesAndBuildsThe26Point3LightList() throws Exception {
+        SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
 
         Gson gson = new GsonBuilder()
