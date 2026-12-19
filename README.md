@@ -6,7 +6,7 @@ The Minecraft 26.3 Fabric no-remap baseline now includes configuration startup l
 
 The original Photonics 0.3.4 default light catalog has been restored as the starting configuration: 63 groups, 137 block selectors, 108 unique block identifiers, and 19 voxelized-block entries. A focused 26.3 registry test deserializes the resource and builds its light list. The catalog originated from the 1.21.11 build; the test is the compatibility gate for the target version, and the resource is not considered runtime-verified until CI passes.
 
-The renderer, debug overlay, Iris/Sodium hooks, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising are not active. No functional 26.3 release is claimed.
+The frame-time debug entry is ported and compiles, but its Mixin accessor still needs an in-game 26.3 check. State-aware LightList lookups are now available for block-state predicates and handheld-light selection. The renderer, Iris/Sodium hooks, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising are not active. No functional 26.3 release is claimed.
 
 ## Toolchain
 
@@ -37,7 +37,7 @@ The CI workflow performs the same build, runs the JUnit suite, and verifies the 
 
 The common entrypoint loads configuration. The client entrypoint watches the config file, dispatches reloads to the Minecraft client thread, and closes the watcher during shutdown. The default light catalog is now connected to typed group expansion and LightList construction. Renderer integration remains a separate phase.
 
-Next: port the client debug overlay and renderer lifecycle, then migrate Iris and Sodium hooks against their exact 26.3 APIs. Shader compilation and runtime testing remain release gates.
+Next: port the renderer lifecycle and GPU-resource ownership, then migrate Iris and Sodium hooks against their exact 26.3 APIs. Shader compilation and runtime testing remain release gates.
 
 See [PORT_26.3_SOURCE_AUDIT.md](PORT_26.3_SOURCE_AUDIT.md) and [DEFAULT_LIGHT_CATALOG_MIGRATION.md](DEFAULT_LIGHT_CATALOG_MIGRATION.md) for migration evidence and limitations.
 
