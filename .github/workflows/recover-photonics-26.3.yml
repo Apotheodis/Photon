@@ -93,6 +93,22 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Generate named 1.21.11 source candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/remap_source_names.py --source-dir build/recovered/src/main/java --mapping-csv build/mapping-inventory/identifier-mapping.csv --output-dir build/named-source/src/main/java
+          mkdir -p build/named-source/src/main/resources
+          cp -a build/recovered/src/main/resources/. build/named-source/src/main/resources/
+
+      - name: Upload named 1.21.11 source candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: photonics-1.21.11-named-source
+          path: build/named-source/**
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Upload recovered source artifact
         uses: actions/upload-artifact@v4
         with:
