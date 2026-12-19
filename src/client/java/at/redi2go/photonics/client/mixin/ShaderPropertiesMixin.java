@@ -16,12 +16,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ShaderProperties.class)
+@Mixin(value = ShaderProperties.class, remap = false)
 public abstract class ShaderPropertiesMixin implements PhotonicsProperties {
     @Unique
     private PhotonicsShaderSettings photonics$settings = PhotonicsShaderSettings.defaults();
 
-    @Inject(method = "<init>()V", at = @At("TAIL"))
+    @Inject(method = "<init>()V", at = @At("TAIL"), remap = false)
     private void photonics$initializeEmpty(CallbackInfo ci) {
         photonics$settings = PhotonicsShaderSettings.defaults();
     }
