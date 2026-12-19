@@ -155,9 +155,11 @@ public final class VoxReader {
             case "rCAM":
             case "NOTE":
             case "IMAP":
+                buffer.skipRemaining();
                 return null;
             default:
                 // Unknown chunk payloads are safely skipped by the bounded content slice.
+                buffer.skipRemaining();
                 return null;
         }
     }
