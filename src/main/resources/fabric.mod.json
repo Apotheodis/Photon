@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "photonics",
+  "version": "${version}",
+  "name": "Photonics 26.3 Port (Scaffold)",
+  "description": "Build scaffold only. The Photonics rendering implementation has not yet been ported to Minecraft 26.3.",
+  "authors": [
+    "Redi2Go",
+    "Essentuan",
+    "DissipateIn"
+  ],
+  "contact": {
+    "sources": "https://github.com/DissipateIn/Photonics-26.3",
+    "issues": "https://github.com/DissipateIn/Photonics-26.3/issues",
+    "homepage": "https://github.com/Redi2Go/PhotonicEngine"
+  },
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "at.redi2go.photonics.client.Photonics"
+    ],
+    "client": [
+      "at.redi2go.photonics.client.PhotonicsClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "iris": ">=1.12.3+26.3-fabric",
+    "sodium": ">=0.9.4+mc26.3"
+  }
+}
