@@ -8,7 +8,7 @@ with a virtual display (Xvfb).
 ## What this test covers
 
 - Resolves and launches the official Minecraft 26.3 client through HeadlessMC.
-- Installs Fabric Loader and Fabric API 0.170.0+26.3.
+- Installs Fabric Loader 0.20.1, Fabric API 0.170.0+26.3, Iris 1.12.3+26.3, and Sodium 0.9.4+26.3.
 - Places the freshly built Photonics JAR in the client mods directory.
 - Runs the runtime-test helper, which enters a single-player world, waits for
   chunks, and exits. This catches launcher, entrypoint, Mixin, dependency, and
