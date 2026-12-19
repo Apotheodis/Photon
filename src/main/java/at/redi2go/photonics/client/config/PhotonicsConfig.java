@@ -1,7 +1,9 @@
 package at.redi2go.photonics.client.config;
 
 import at.redi2go.photonics.client.Photonics;
+import at.redi2go.photonics.client.config.adapter.BlockAdapter;
 import at.redi2go.photonics.client.config.lights.LightDefines;
+import at.redi2go.photonics.client.config.lights.block.LightBlock;
 import at.redi2go.photonics.client.config.lights.color.LightColor;
 import at.redi2go.photonics.client.config.lights.falloff.LightFalloff;
 import at.redi2go.photonics.client.config.lights.intensity.LightIntensity;
@@ -10,6 +12,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.FieldNamingPolicy;
 import com.google.gson.annotations.SerializedName;
+import net.minecraft.world.level.block.Block;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,6 +40,8 @@ public final class PhotonicsConfig implements Variable.Owner {
         .registerTypeAdapter(LightIntensity.class, new LightIntensity.Adapter())
         .registerTypeAdapter(LightRadius.class, new LightRadius.Adapter())
         .registerTypeAdapter(LightFalloff.class, new LightFalloff.Adapter())
+        .registerTypeAdapter(LightBlock.class, new LightBlock.Adapter())
+        .registerTypeAdapter(Block.class, new BlockAdapter())
         .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
         .setPrettyPrinting()
         .disableHtmlEscaping()
