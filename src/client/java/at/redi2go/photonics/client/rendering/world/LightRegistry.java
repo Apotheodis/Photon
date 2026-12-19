@@ -159,8 +159,10 @@ public final class LightRegistry implements AutoCloseable {
         if (closed || level == null) return 0;
         Objects.requireNonNull(cameraPosition, "cameraPosition");
 
+        tracedLightPositions.entrySet().removeIf(
+            entry -> !level.hasChunkAt(BlockPos.of(entry.getKey()))
+        );
         List<LightInstance> candidates = new ArrayList<>(tracedLightPositions.values());
-        candidates.removeIf(light -> !level.hasChunkAt(blockPos(light)));
         if (candidates.size() > maxLights) {
             candidates.sort(Comparator.comparingDouble(
                 (LightInstance light) -> light.type().luminanceFrom(light.position(), cameraPosition)
