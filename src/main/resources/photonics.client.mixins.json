@@ -6,7 +6,8 @@
     "DebugScreenOverlayAccessor",
     "IrisRenderingPipelineMixin",
     "ShaderPropertiesMixin",
-    "ShaderPackMixin"
+    "ShaderPackMixin",
+    "LevelChunkBlockUpdateMixin"
   ],
   "injectors": {
     "defaultRequire": 1
