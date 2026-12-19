@@ -64,6 +64,16 @@ jobs:
             echo "Verified mod metadata: $mod"
           done
 
+      - name: Install software OpenGL support
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils
+
+      - name: Verify Xvfb GLX renderer
+        run: xvfb-run --auto-servernum glxinfo -B
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+
       - name: Launch Minecraft 26.3 with Fabric
         uses: headlesshq/mc-runtime-test@5.1.0
         with:
@@ -75,3 +85,6 @@ jobs:
           xvfb: "true"
           headlessmc-command: '--jvm "-Dfabric.client.gametest -Dfabric.client.gametest.modid=photonics"'
           cache-mc: "github"
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: "llvmpipe"
