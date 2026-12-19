@@ -49,7 +49,7 @@ jobs:
               raise SystemExit(f"Default config missing keys: {sorted(missing)}")
           if not isinstance(config["defines"], dict) or not isinstance(config["lights"], dict):
               raise SystemExit("Light definitions and groups must remain JSON objects")
-          if len(config["defines"].get("colors", {})) < 20 or len(config["lights"]) < 10:
+          if len(config["defines"].get("colors", {})) < 20 or len(config["lights"].get("minecraft", {}).get("overrides", {})) < 10:
               raise SystemExit("Original Photonics light-definition catalog is incomplete")
           if len(config.get("voxelized_blocks", [])) < 10:
               raise SystemExit("Original voxelized-block defaults are missing")
