@@ -4,6 +4,7 @@
   "package": "at.redi2go.photonics.client.mixin",
   "client": [
     "DebugScreenOverlayAccessor",
+    "IrisRenderingPipelineMixin",
     "ShaderPropertiesMixin",
     "ShaderPackMixin"
   ],
