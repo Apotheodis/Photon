@@ -31,5 +31,11 @@
     "fabric-api": "*",
     "iris": ">=1.12.3+26.3-fabric",
     "sodium": ">=0.9.4+mc26.3"
-  }
+  },
+  "mixins": [
+    {
+      "config": "photonics.client.mixins.json",
+      "environment": "client"
+    }
+  ]
 }
