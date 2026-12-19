@@ -226,3 +226,13 @@ its own OpenGL context. The successful probe therefore validates client boot,
 Iris/Sodium mod loading, integrated world creation, block update packets, and
 the LevelChunk Mixin only. GPU-backed Iris lifecycle, uploads, shader
 compilation, shaderpack rendering, Vulkan, and GI output remain unverified.
+
+
+## PR #46 — Xorg dummy GLX runtime (current branch)
+
+The cloud client workflow now installs `xserver-xorg-video-dummy` and starts
+Xorg with a virtual 1280×720 display, GLX enabled, and Mesa llvmpipe forced.
+The runtime launches with `xvfb: false` and uses the Xorg display directly.
+This targets the previous mismatch where `glxinfo` succeeded under Xvfb but
+Minecraft/LWJGL could not select a matching GLX visual. The runtime client
+probe remains enabled and must pass alongside the GLX preflight.
