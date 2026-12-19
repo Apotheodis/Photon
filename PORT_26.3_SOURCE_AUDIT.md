@@ -208,3 +208,10 @@ The registry uses a fixed 4,096-section buffer and skips further sections after 
 A client-only `LevelChunkBlockUpdateMixin` injects at the return of Minecraft 26.3 `LevelChunk.setBlockState(BlockPos, BlockState, int)`. When the call reports a successful change and the owning level is a ClientLevel, it forwards the new state to `WorldRegistry.onBlockUpdate`. The mixin is registered in `photonics.client.mixins.json`.
 
 The handler uses the new 26.3 nullable previous-state return contract: a null return means no block-state change and is ignored. Compilation and Mixin metadata validation are required before merge; actual injection application and live chunk updates still require a client launch.
+
+
+## PR #45 — real-client WorldRegistry regression test (current branch)
+
+The CI client workflow now enables Fabric's client GameTest runner rather than relying only on the generic MC-Runtime-Test world-join helper. Photonics registers a client GameTest that creates a singleplayer world, waits for client chunks, changes a block on the integrated server, waits for the block update packet, verifies the new state on the client, and asserts that the LevelChunk block-update Mixin executed. Runtime diagnostics expose a monotonic counter for successful client block-update injections.
+
+This exercises actual Minecraft 26.3/Fabric/Iris/Sodium/Photonics startup and block-update Mixin behavior in a launched client. The hosted Xvfb runner reports no usable GLX visual and fails to create an OpenGL backend, so the test cannot validate Iris GPU pipeline initialization, GPU uploads, shader compilation, screenshots, or rendered output. A real GPU-backed OpenGL/Vulkan run remains required.
