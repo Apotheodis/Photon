@@ -78,7 +78,7 @@ def transform_text(source: str, mappings):
         if not import_name.endswith(".*")
     }
     mapped_names = {
-        identifier: java_name(mappings["class"][identifier])
+        identifier: mappings["class"][identifier]
         for identifier in class_ids if identifier in mappings["class"]
     }
     simple_to_full = {}
@@ -96,7 +96,7 @@ def transform_text(source: str, mappings):
             or simple in declared_names
         )
         if collisions:
-            class_replacements[identifier] = full_name
+            class_replacements[identifier] = java_name(full_name)
         else:
             class_replacements[identifier] = simple
             if not full_name.startswith("java.lang.") and full_name not in existing_non_mapping_imports:
