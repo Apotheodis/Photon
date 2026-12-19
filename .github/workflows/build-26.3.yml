@@ -40,6 +40,13 @@ jobs:
           unzip -p "$jar_file" fabric.mod.json | grep -q '26.3-scaffold'
           echo "Verified scaffold JAR: $jar_file"
           jar tf "$jar_file" | grep -q 'at/redi2go/photonics/client/config/PhotonicsConfig.class'
+          jar tf "$jar_file" | grep -q 'at/redi2go/photonics/client/mixin/ShaderPropertiesMixin.class'
+          unzip -p "$jar_file" photonics.client.mixins.json | python3 -c '
+          import json, sys
+          mixins = json.load(sys.stdin)
+          if "ShaderPropertiesMixin" not in mixins.get("client", []):
+              raise SystemExit("ShaderPropertiesMixin is missing from client mixin metadata")
+          '
           unzip -p "$jar_file" assets/photonics/default_config.json | python3 -c '
           import json, sys
           config = json.load(sys.stdin)
