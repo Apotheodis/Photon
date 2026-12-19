@@ -58,7 +58,11 @@ public final class PhotonicsConfigWatcher implements AutoCloseable {
             watcher.worker.start();
             return watcher;
         } catch (RuntimeException exception) {
-            service.close();
+            try {
+                service.close();
+            } catch (IOException ignored) {
+                // Preserve the registration failure.
+            }
             throw exception;
         }
     }
