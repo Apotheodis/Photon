@@ -103,7 +103,7 @@ jobs:
           cp build/mapping-inventory/identifier-mapping.csv build/named-source/
           cp build/mapping-inventory/MAPPING_BASELINE.md build/named-source/
           test "$(find build/named-source/src/main/java -name '*.java' | wc -l)" -eq 142
-          if grep -R -nE '\\b(class|method|field)_[0-9]+\\b' build/named-source/src/main/java; then
+          if grep -R -nE '\b(class|method|field)_[0-9]+\b' build/named-source/src/main/java; then
             echo "Unresolved intermediary identifiers remain in named source candidate."
             exit 1
           fi
