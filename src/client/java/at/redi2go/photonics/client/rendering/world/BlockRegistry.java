@@ -307,13 +307,15 @@ public final class BlockRegistry implements AutoCloseable {
     @Override
     public void close() {
         if (closed) return;
-        closed = true;
-        reloadGeneration.incrementAndGet();
-
         for (PBlock block : blockSchematicCache.values()) {
             if (block.isUsed()) {
                 throw new IllegalStateException("Cannot close BlockRegistry while chunk references remain");
             }
+        }
+
+        closed = true;
+        reloadGeneration.incrementAndGet();
+        for (PBlock block : blockSchematicCache.values()) {
             if (block.isAllocated()) block.free(memoryManager);
         }
         blockSchematicCache.clear();
