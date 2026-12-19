@@ -4,7 +4,7 @@
 **Intended target:** Minecraft 26.3 / Fabric  
 **Binary inspected:** `Photonics-0.3.4 (1).jar` from this repository's `main` branch  
 **Recovered source:** successful Actions run #5 from the source-recovery workflow  
-**Current main commit at audit update:** `216d7a7d6ce96068b0ceceec4e08db91616bfee5`  
+**Current main commit at audit update:** `e0ea5b3193f782ada75e2228dac9ff4e0ad19ec1`  
 **Related source reference:** [DissipateIn/Photonics-1.20.1](https://github.com/DissipateIn/Photonics-1.20.1)  
 **Original project credit:** [Redi2Go/PhotonicEngine](https://github.com/Redi2Go/PhotonicEngine)
 
@@ -119,11 +119,17 @@ The recovery workflow now produces a verified mapping baseline for the recovered
 
 This report is a 1.21.11 source-name baseline only. It does not prove compatibility with 26.3; API, descriptor, behavior, and mixin migration remain required.
 
+## PR #7 — common bootstrap migration
+
+PR #7, [Port Photonics bootstrap to Minecraft 26.3 APIs](https://github.com/DissipateIn/Photonics-26.3/pull/7), merged at `e0ea5b3193f782ada75e2228dac9ff4e0ad19ec1` after both the Java 25 / Gradle build and source-recovery workflow passed. It restores mod-version metadata lookup, config path constants, logging helpers, and status-message routing. The status-message callback is installed from the client source set so the common initializer does not reference client-only Minecraft classes. The 26.3 build compiles both source sets.
+
+The client initializer remains intentionally limited: it does not yet load the configuration, register the debug overlay, initialize the renderer, register Iris/Sodium mixins, or enable voxel passes, ReSTIR GI, temporal/spatial reuse, or denoising. No in-game client launch or shader compilation has been completed.
+
 ## Next implementation order
 
 1. **Source integration:** completed as a documented, isolated migration reference; the decompiled source is not included in the active source set.
 2. **Mapping/API migration:** the 1.21.11 name baseline is complete (all 460 source identifiers resolved). Next, manually migrate APIs, descriptors, behavior, and mixin targets to 26.3 named classes/signatures.
-3. **Core bootstrap and configuration:** migrate the common entrypoint and configuration lifecycle incrementally; the common bootstrap is now in progress, while the client entrypoint remains a no-op scaffold.
+3. **Core bootstrap and configuration:** common bootstrap and client status-message routing are build-verified; migrate the 36-class configuration/light-definition subsystem next, then the client config watcher and debug overlay.
 4. **Iris port:** migrate and validate the 16 Iris-facing mixins/API hooks against Iris 1.12.3, prioritizing enum, framebuffer, program, and pipeline integration.
 5. **Sodium port:** migrate and validate the five Sodium-facing hooks against Sodium 0.9.4, including terrain render-pass and voxel routing.
 6. **Shader validation:** compile Photonics core shaders and each supported patch family; preserve and test ReSTIR temporal/spatial reuse and denoising.
