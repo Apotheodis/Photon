@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client.render;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.mojang.renderpearl.api.GpuFormat;
@@ -39,10 +40,10 @@ final class IrisGpuResourceAllocatorTest {
         lifecycle.begin(CAPABILITIES);
         IrisGpuResourceAllocator allocator = new IrisGpuResourceAllocator(backend, lifecycle);
 
-        assertEquals(image, allocator.createStorageImage(
+        assertSame(image, allocator.createStorageImage(
             "Photonics voxel grid", TextureType.TEXTURE_3D, GpuFormat.R32_UINT, 16, 16, 16
         ));
-        assertEquals(buffer, allocator.createStorageBuffer("Photonics light data", 4096, null));
+        assertSame(buffer, allocator.createStorageBuffer("Photonics light data", 4096, null));
 
         lifecycle.activate();
         lifecycle.close();
