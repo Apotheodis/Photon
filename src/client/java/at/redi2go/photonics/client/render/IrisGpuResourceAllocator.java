@@ -38,15 +38,18 @@ public final class IrisGpuResourceAllocator {
             throw new IllegalArgumentException("Storage image dimensions must all be positive");
         }
 
+        lifecycle.assertCanOwnResources();
+        IrisImage image;
         try {
-            return lifecycle.own(Objects.requireNonNull(
+            image = Objects.requireNonNull(
                 backend.createImage(name, type, format, width, height, depth, true),
                 "Iris backend returned a null storage image"
-            ));
+            );
         } catch (RuntimeException | Error failure) {
             lifecycle.fail(failure);
             throw failure;
         }
+        return lifecycle.own(image);
     }
 
     public GpuBuffer createStorageBuffer(String name, long size, byte[] initialData) {
@@ -58,17 +61,19 @@ public final class IrisGpuResourceAllocator {
             throw new IllegalArgumentException("Initial storage buffer data exceeds allocation size");
         }
 
+        lifecycle.assertCanOwnResources();
+        GpuBuffer buffer;
         try {
-            GpuBuffer buffer = Objects.requireNonNull(
+            buffer = Objects.requireNonNull(
                 backend.createStorageBuffer(name, size, initialData),
                 "Iris backend returned a null storage buffer"
             );
-            lifecycle.own(() -> buffer.close());
-            return buffer;
         } catch (RuntimeException | Error failure) {
             lifecycle.fail(failure);
             throw failure;
         }
+        lifecycle.own(() -> buffer.close());
+        return buffer;
     }
 
     private static void requireName(String name) {
