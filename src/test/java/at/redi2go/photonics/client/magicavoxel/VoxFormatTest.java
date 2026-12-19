@@ -47,7 +47,7 @@ final class VoxFormatTest {
 
         byte[] bytes = writeSchematic(source);
         MagicaVox.Vox parsed = VoxReader.readToVox(new ByteArrayInputStream(bytes));
-        MagicaVox.Voxels voxels = parsed.main.get(MagicaVox.Voxels.class).get(0).content;
+        MagicaVox.Voxels voxels = (MagicaVox.Voxels) parsed.main.get(MagicaVox.Voxels.class).get(0).content;
 
         assertEquals(voxels.get(0, 0, 0), voxels.get(1, 0, 0));
         assertNotEquals(0, voxels.get(0, 0, 0));
