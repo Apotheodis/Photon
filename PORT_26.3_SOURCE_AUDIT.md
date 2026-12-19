@@ -161,3 +161,26 @@ Current `main` after PR #20 is `82c20292de713a501dca23a56986f2f1fdacfee6`. The c
 5. **Shader validation:** compile core Photonics shaders and each supported shader-pack patch family; preserve ReSTIR temporal/spatial reuse and denoising.
 6. **Runtime verification:** launch a reproducible 26.3 client with Iris and Sodium, verify loading, config reload, shader-pack enable/disable, voxel passes, GI buffers, and complete resource teardown. Publish only after build, shader, and client checks pass.
 
+
+
+## PRs #38–40 — traced lights, spatial bins, and registry GPU staging
+
+- PR #38: traced-light collection keyed by BlockPos, block load/unload handling, LightList observation, PBlock emission-color updates, camera-luminance selection, packed light records, and previous/current index mapping.
+- PR #39: incremental CPU spatial binning with per-node light caps, unchanged-light index remapping, dirty-region invalidation, clean-node reuse, empty-chunk handling, and negative-offset support. The source recovery workflow now downloads Vineflower 1.12.0 from the official GitHub release and verifies the published SHA-256 digest.
+- PR #40: connects LightBinner to LightRegistry, adds optional spatial-bin settings and an Iris-owned registry storage buffer, and stages light records, mapping, and bins together.
+
+## PR #41 — Iris lifecycle registry bootstrap (current branch)
+
+The client renderer lifecycle now initializes and owns BlockRegistry and LightRegistry after backend capability validation. It allocates the PBlock table, light list, index mapping, and spatial-bin buffers through Iris' active backend, connects block registration to the light registry, and disposes the registries with reverse-order lifecycle cleanup.
+
+This is initialization and storage staging only. No WorldRegistry currently feeds live chunk/block changes, no Sodium chunk hooks are connected, and no Iris render/compute pass binds these buffers. The debug overlay still requires an in-game Mixin accessor check. No voxel rendering, shader compilation, ReSTIR GI, temporal/spatial reservoir reuse, or SVGF path is runtime-verified.
+
+## Updated next steps
+
+1. Port WorldRegistry CPU lifecycle and connect block/chunk load, unload, and update callbacks to BlockRegistry and LightRegistry.
+2. Connect LightRegistry to live world offsets and the chunk-empty predicate; validate spatial-bin invalidation during camera movement, chunk rebuild, and world transitions.
+3. Bind the block table, light list, mapping, and spatial registry buffers to verified Iris begin/deferred/composite/compute phases without taking ownership of Iris resources.
+4. Port Sodium 0.9.4 chunk ingestion against exact 26.3 signatures.
+5. Port voxel model compilation for vanilla baked models; custom VOX resources are supported, but missing models currently use EMPTY_BLOCK.
+6. Compile the voxel/GI shader set, then verify ReSTIR GI, temporal/spatial reuse, and denoising.
+7. Launch separate OpenGL and Vulkan clients and verify resource teardown, shader-pack reload, chunk lifecycle, and rendering before release.
