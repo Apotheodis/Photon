@@ -67,12 +67,66 @@ jobs:
       - name: Install software OpenGL support
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils
+          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils xserver-xorg-core xserver-xorg-video-dummy
 
-      - name: Verify Xvfb GLX renderer
-        run: xvfb-run --auto-servernum glxinfo -B
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
+      - name: Start Xorg dummy display and verify GLX
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo tee /tmp/photonics-xorg.conf >/dev/null <<'EOF'
+          Section "Device"
+              Identifier "DummyDevice"
+              Driver "dummy"
+              Option "UseEDID" "false"
+              VideoRam 512000
+          EndSection
+
+          Section "Monitor"
+              Identifier "DummyMonitor"
+              HorizSync 5.0 - 1000.0
+              VertRefresh 5.0 - 200.0
+              Option "ReducedBlanking"
+          EndSection
+
+          Section "Screen"
+              Identifier "DummyScreen"
+              Device "DummyDevice"
+              Monitor "DummyMonitor"
+              DefaultDepth 24
+              SubSection "Display"
+                  Viewport 0 0
+                  Depth 24
+                  Virtual 1280 720
+              EndSubSection
+          EndSection
+
+          Section "ServerLayout"
+              Identifier "DummyLayout"
+              Screen "DummyScreen"
+          EndSection
+          EOF
+
+          sudo Xorg :99 -noreset +extension GLX \
+            -config /tmp/photonics-xorg.conf \
+            -logfile /tmp/photonics-xorg.log >/tmp/photonics-xorg-startup.log 2>&1 &
+          echo $! > /tmp/photonics-xorg.pid
+
+          ready=false
+          for attempt in $(seq 1 30); do
+            if DISPLAY=:99 xdpyinfo >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            cat /tmp/photonics-xorg-startup.log
+            cat /tmp/photonics-xorg.log || true
+            exit 1
+          fi
+
+          DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe glxinfo -B | tee /tmp/photonics-glxinfo.txt
+          grep -qi "llvmpipe" /tmp/photonics-glxinfo.txt
 
       - name: Launch Minecraft 26.3 with Fabric
         uses: headlesshq/mc-runtime-test@5.1.0
@@ -82,10 +136,11 @@ jobs:
           mc-runtime-test: fabric
           java: "25"
           fabric-api: "none"
-          xvfb: "true"
+          xvfb: "false"
           headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true"'
           cache-mc: "github"
         env:
+          DISPLAY: ":99"
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: "llvmpipe"
 
@@ -111,4 +166,7 @@ jobs:
             run/logs/
             run/crash-reports/
             run/screenshots/
+            /tmp/photonics-xorg.log
+            /tmp/photonics-xorg-startup.log
+            /tmp/photonics-glxinfo.txt
           if-no-files-found: warn
