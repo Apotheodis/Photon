@@ -36,7 +36,7 @@ public final class CpuMemoryManager implements MemoryManager {
         this.storage = ByteBuffer.allocateDirect(byteCapacity).order(ByteOrder.nativeOrder());
         this.baseOffset = 0;
         this.capacity = byteCapacity;
-        this.uploader = uploader == null ? MemoryUploader.NO_OP : uploader;
+        this.uploader = uploader == null ? MemoryUploader.UNAVAILABLE : uploader;
         this.uploadQueue = new ConcurrentLinkedDeque<>();
         this.root = this;
         this.parent = null;
