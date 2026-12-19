@@ -62,7 +62,7 @@ final class PChunkTest {
             PBlock.BYTE_SIZE * 3 + PChunk.VOXEL_COUNT * Integer.BYTES,
             (offset, data) -> { }
         );
-        memory.allocate(PBlock.BYTE_SIZE);
+        MemoryRegion reservedSlot = memory.allocate(PBlock.BYTE_SIZE);
         PBlock block = new PBlock(9, () -> {
             Schematic schematic = new Schematic(16, 16, 16);
             schematic.initialize();
@@ -82,7 +82,7 @@ final class PChunkTest {
         chunk.freeBlocks();
         chunk.free(memory);
         block.free(memory);
-        memory.free(block.getMemory());
+        memory.free(reservedSlot);
         memory.close();
     }
 }
