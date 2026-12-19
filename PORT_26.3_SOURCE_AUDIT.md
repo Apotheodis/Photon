@@ -257,3 +257,12 @@ tries Java 25 with `-XX:-UseCompactObjectHeaders` to isolate a possible
 interaction between compact object headers, Sodium's Unsafe memory writes,
 and the HeadlessMC runtime. This is a diagnostic experiment, not a production
 JVM recommendation.
+
+
+To avoid HeadlessMC's patched LWJGL path, the workflow now retains the
+action's Xvfb mode but shadows `xvfb-run` with a shim that routes the launch
+command to the pre-started Xorg dummy display. This should use the real LWJGL
+3.4.3 jars rather than HeadlessMC's patched memory methods. The Sodium version
+check bypass and Java compact-header workaround have been removed from the
+current test profile. The next CI run must confirm that Sodium's Unsafe
+memory operations and Minecraft's GLX context both initialize successfully.
