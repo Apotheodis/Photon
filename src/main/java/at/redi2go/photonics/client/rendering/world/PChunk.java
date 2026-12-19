@@ -119,8 +119,8 @@ public final class PChunk implements MemoryOwner {
     }
 
     @Override
-    public synchronized void afterUpload() {
-        dirty = false;
+    public void afterUpload() {
+        // update() marks the staged snapshot clean; later set() calls must stay dirty.
     }
 
     public synchronized boolean isDirty() {
