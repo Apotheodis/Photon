@@ -27,9 +27,9 @@ import java.util.Set;
 /**
  * Persistent configuration foundation for the Minecraft 26.3 port.
  *
- * <p>The original light-definition JSON is retained as structured JSON until
- * its block-state predicate and variable-reference semantics have been
- * migrated. This prevents a partial port from silently discarding user data.</p>
+ * <p>Named color, intensity, radius, and falloff definitions are decoded into
+ * typed values. Hierarchical light groups remain structured JSON until their
+ * block-state predicate semantics have been migrated.</p>
  */
 public final class PhotonicsConfig implements Variable.Owner {
     private static final Gson GSON = new GsonBuilder()
