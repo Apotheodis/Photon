@@ -1,0 +1,58 @@
+# Renderer and GPU API migration audit — Minecraft 26.3
+
+**Snapshot date:** 2026-12-19  
+**Target stack:** Minecraft 26.3, Iris 1.12.3, Sodium 0.9.4, Java 25.
+
+## Iris 1.12.3 pipeline findings
+
+Iris 1.12.3 for 26.3 includes a major backend rewrite with Vulkan support. The source for the 26.3 branch shows a RenderPearl-oriented GPU abstraction alongside OpenGL-specific support code. Photonics' recovered 1.21.11 renderer is heavily coupled to raw OpenGL texture IDs, image bindings, framebuffer objects, SSBOs, and Iris internals; these assumptions must be separated from the renderer's data model.
+
+Relevant source references:
+- [Iris 1.12.3 for 26.3 release](https://modrinth.com/mod/iris/version/fvZhQOqk)
+- [IrisRenderingPipeline — 26.3 branch](https://github.com/IrisShaders/Iris/blob/26.3-new/common/src/main/java/net/irisshaders/iris/pipeline/IrisRenderingPipeline.java)
+- [CompositeRenderer — 26.3 branch](https://github.com/IrisShaders/Iris/blob/26.3-new/common/src/main/java/net/irisshaders/iris/pipeline/CompositeRenderer.java)
+- [IrisRenderSystem — 26.3 branch](https://github.com/IrisShaders/Iris/blob/26.3-new/common/src/main/java/net/irisshaders/iris/gl/IrisRenderSystem.java)
+
+The current Iris pipeline exposes these lifecycle points:
+- `beginLevelRendering()`: prepares pipelines, updates frame state, resizes render targets, clears targets, and executes begin/prepare renderers.
+- `renderShadows(...)`: executes shadow and prepare passes.
+- `beginHand()`: captures center depth and pre-hand depth.
+- `beginTranslucents()`: copies pre-translucent depth and runs the deferred renderer.
+- `finalizeLevelRendering()`: runs composite and final-pass renderers.
+- `finalizeGameRendering()`: applies color-space processing.
+- `destroy()`: destroys renderer passes, textures, samplers, render targets, shadow resources, and storage buffers.
+
+The pipeline owns distinct begin, prepare, deferred, composite, and final-pass renderer objects. The current CompositeRenderer constructor receives the pipeline, composite pass, pack directives, ProgramSource and ComputeSource arrays, RenderTargets, ShaderStorageBufferHolder, TextureAccess resources, frame notifier, center-depth sampler, buffer flipper, shadow-target supplier, and custom texture/image/uniform state. It creates and owns its pass objects and their GPU programs.
+
+**Migration consequence:** the old Photonics mixin that injects at an older CompositeRenderer constructor/factory point is not a safe port. The new integration must use validated lifecycle injection points or a supported extension surface. Photonics must not replace Iris-owned pass objects or destroy resources it does not own.
+
+## Photonics renderer constraints
+
+The recovered Photonics 1.21.11 renderer includes:
+- `WorldRegistry`, `BlockRegistry`, `LightRegistry`, and `WorldCompilerThread` for chunk/block/light collection.
+- `GlMemoryManager` and raw SSBO-backed `MemoryRegion` allocations.
+- OpenGL image/texture wrappers, including integer atomic images used by voxel/GI passes.
+- `RenderDispatcher` and `Raytracer` tied to Iris pipeline and render-state internals.
+
+These are not yet part of the active 26.3 source set. The port must separate CPU-side chunk/light data from GPU allocation and dispatch. Resource ownership must be explicit across world changes, screen resize, shader-pack reload, Iris pipeline destruction, and client shutdown.
+
+## Recommended implementation sequence
+
+1. **Lifecycle controller:** a client-side state machine with explicit states (inactive, initializing, active, disposing, failed), render-thread assertions, idempotent close, and generation IDs to reject stale async uploads.
+2. **Backend contract:** define capabilities for storage buffers, storage images/atomic operations, compute dispatch, barriers, and texture views. Detect OpenGL vs Vulkan through Iris' backend abstraction. Do not silently run OpenGL-only code on Vulkan.
+3. **Buffer allocator:** port the CPU-side `MemoryManager` contract first, then implement an OpenGL path and a RenderPearl-compatible buffer path; validate bounds, alignment, upload completion, and disposal.
+4. **Image/texture allocator:** port the integer voxel and GI images with explicit formats, usages, views, and barriers. Preserve atomic semantics; reject unsupported formats before enabling the renderer.
+5. **Iris hook integration:** attach Photonics work at verified pipeline phases and register cleanup with the pipeline lifecycle. Never take ownership of Iris render targets or pass objects.
+6. **Sodium chunk ingestion:** migrate the 26.3 chunk/terrain hooks only after the CPU-side registry and backend upload contracts are testable.
+7. **Runtime gate:** test both supported graphics backends separately, or explicitly disable Photonics with a clear diagnostic on an unsupported backend. Compile shaders and verify resource teardown before enabling ReSTIR GI.
+
+## Sodium 0.9.4 baseline
+
+The project pins the Fabric 26.3 build of Sodium 0.9.4. Its 26.3 release notes are a follow-up to 0.9.3 with bug fixes; they do not guarantee compatibility for third-party internal mixins. Every recovered Sodium mixin target must be checked against the exact 26.3 artifact.
+
+- [Sodium 0.9.4 for Fabric 26.3](https://modrinth.com/mod/sodium/version/WpLMZKBh)
+- [Sodium 0.9.4 release notes](https://github.com/CaffeineMC/sodium/releases)
+
+## Current validation boundary
+
+Configuration parsing, registry-backed light catalog expansion, state-aware LightList lookup, and the debug-entry source compile are CI-verified. The debug accessor still needs a launched client. No Photonics renderer lifecycle, GPU resource allocation, Iris/Sodium rendering hook, voxel pass, shader compilation, ReSTIR GI, SVGF denoising, or in-game rendering behavior is currently verified.
