@@ -5,19 +5,19 @@ chunk lifecycle events to the migrated block and light registries.
 
 ## Chunk lifecycle
 
-- Registers Fabric client chunk load/unload and world unload events.
+- Registers Fabric client chunk load/unload events and detects world transitions at end-of-client tick.
 - Stores each non-empty 16×16×16 vertical chunk section as one `PChunk`.
 - Scans non-air block states, resolves their PBlock, allocates block-table
   entries, stores sky brightness, and feeds block positions into LightRegistry.
 - Releases PBlock reference counts and PChunk storage on section/chunk unload.
-- Exposes `onBlockUpdate` for a future LevelChunk mixin; this callback is not
-  wired to a block-update injection yet.
+- Wires `onBlockUpdate` through a client-only `LevelChunk.setBlockState`
+  Mixin after successful block-state changes.
 - Uses a bounded 4,096-section GPU table and skips additional sections with a
   one-time warning when capacity is exhausted.
 
 ## Frame/tick staging
 
-At end-of-world tick, the registry:
+At end-of-client tick, the registry:
 1. centers the 512-block spatial grid around the active camera, aligned to the
    8-block node size;
 2. compiles LightRegistry using current/previous offsets and a chunk-empty
@@ -27,9 +27,9 @@ At end-of-world tick, the registry:
 
 ## Important limitations
 
-This is initial ingestion, not a complete renderer. Block updates are not yet
-hooked, Sodium's chunk renderer is not integrated, and no Photonics render or
-compute pass binds the buffers. Sections without custom VOX/alias schematics
+This is initial ingestion, not a complete renderer. The LevelChunk Mixin still
+needs a launched-client validation, Sodium's chunk renderer is not integrated,
+and no Photonics render or compute pass binds the buffers. Sections without custom VOX/alias schematics
 still use EMPTY_BLOCK because vanilla baked-model voxelization is not ported.
 The fixed 4,096-section capacity can omit sections in unusually dense/high
 render-distance worlds.
