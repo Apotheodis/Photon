@@ -11,6 +11,14 @@
 - Typed LightDefines maps and configuration-owner binding on each successful reload.
 - Unit tests for named references, typed numeric values, RGB parsing, and missing references.
 
+## Added in the current phase
+
+- Block selector JSON adapters, including `*name` references and explicit priority overrides.
+- 26.3 `BlockStateParser` integration using named record accessors (`blockState()`, `properties()`, `tag()`, `vagueProperties()`, `nbt()`).
+- Basic block predicates, state-property predicates, tag predicates, and block-entity NBT matching.
+- Registry-backed block identifier serialization/deserialization.
+- Unit coverage for plain, prioritized, and variable block selectors.
+
 ## Remaining
 
 - Hierarchical LightGroup parsing and inheritance.
