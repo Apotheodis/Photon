@@ -6,7 +6,7 @@ The Minecraft 26.3 Fabric no-remap baseline now includes configuration startup l
 
 The original Photonics 0.3.4 default light catalog has been restored as the starting configuration: 63 groups, 137 block selectors, 108 unique block identifiers, and 19 voxelized-block entries. A focused 26.3 registry test deserializes the resource and builds its light list. The catalog originated from the 1.21.11 build; its registry-backed 26.3 deserialization and group-expansion test now passes in CI. This is configuration/registry validation, not in-game rendering validation.
 
-The frame-time debug entry is ported and compiles, but its Mixin accessor still needs an in-game 26.3 check. State-aware LightList lookups are available for block-state predicates and handheld-light selection, with tests confirming a default torch resolves and an unlit candle does not. A backend-neutral renderer lifecycle controller, an Iris-backed storage image/buffer allocator, and a generation-bound compute-pipeline handle are present with ownership and dispatch tests. They are not yet connected to a live Iris pipeline or Sodium hook. The renderer, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising are not active. No functional 26.3 release is claimed.
+The frame-time debug entry is ported and compiles, but its Mixin accessor still needs an in-game 26.3 check. State-aware LightList lookups are available for block-state predicates and handheld-light selection, with tests confirming a default torch resolves and an unlit candle does not. The Iris pipeline lifecycle now probes backend capabilities and initializes lifecycle-owned BlockRegistry and LightRegistry instances, including light/mapping/spatial-bin storage buffers. The VOX parser, PBlock/PChunk data, traced-light staging, and spatial binning are migrated, but the registries are not yet connected to world/chunk callbacks or any Iris render/compute pass. The renderer, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising are not active. No functional 26.3 release is claimed.
 
 ## Toolchain
 
@@ -35,9 +35,9 @@ The CI workflow performs the same build, runs the JUnit suite, and verifies the 
 
 ## Porting boundary
 
-The common entrypoint loads configuration. The client entrypoint watches the config file, dispatches reloads to the Minecraft client thread, and closes the watcher during shutdown. The default light catalog is connected to typed group expansion, state-aware LightList lookup, and handheld-light selection data. Renderer integration remains a separate phase.
+The common entrypoint loads configuration. The client entrypoint watches the config file, dispatches reloads to the Minecraft client thread, and closes the watcher during shutdown. The default light catalog is connected to typed group expansion, state-aware LightList lookup, and handheld-light selection data. The client renderer lifecycle initializes the block/light registries and their storage buffers; world/chunk ingestion and shader-pass binding remain outstanding.
 
-Next: port the renderer lifecycle and GPU-resource ownership, then migrate Iris and Sodium hooks against their exact 26.3 APIs. Shader compilation and runtime testing remain release gates.
+Next: port WorldRegistry and connect chunk/block load, unload, and update callbacks to BlockRegistry and LightRegistry. Then bind the staged buffers to verified Iris pipeline phases, migrate Sodium chunk ingestion, compile the shaders, and run OpenGL/Vulkan client tests.
 
 See [PORT_26.3_SOURCE_AUDIT.md](PORT_26.3_SOURCE_AUDIT.md) and [DEFAULT_LIGHT_CATALOG_MIGRATION.md](DEFAULT_LIGHT_CATALOG_MIGRATION.md) for migration evidence and limitations.
 
