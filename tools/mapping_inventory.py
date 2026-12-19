@@ -120,11 +120,14 @@ def build_rows(source_dir: Path, tiny_path: Path, mojang_path: Path):
                 owners.add(owner)
                 descriptors.add(descriptor)
                 names = member_names[kind].get((owner, official_member), set())
-                owner_named = obfuscated_to_named.get(owner, owner)
-                for name in names:
-                    candidates.add((owner_named, name, owner, official_member))
-            status = "mapped" if len(candidates) == 1 else (
-                "ambiguous" if len(candidates) > 1 else "unresolved"
+                owner_named = obfuscated_to_named.get(owner)
+                if owner_named is not None:
+                    for name in names:
+                        candidates.add((owner_named, name, owner, official_member))
+            candidate_names = {item[1] for item in candidates}
+            resolved_owners = {item[2] for item in candidates}
+            status = "mapped" if len(candidate_names) == 1 and resolved_owners == owners else (
+                "ambiguous" if len(candidate_names) > 1 else "unresolved"
             )
             rows.append({
                 "kind": kind, "identifier": identifier, "occurrences": occurrences,
