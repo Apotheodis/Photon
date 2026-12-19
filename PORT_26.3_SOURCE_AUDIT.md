@@ -220,9 +220,9 @@ waits for the clientbound update, verifies the client state, and checks a
 monotonic diagnostic counter incremented by `LevelChunkBlockUpdateMixin`.
 The workflow requires an explicit pass marker and uploads logs/crash reports.
 
-The workflow installs Mesa llvmpipe and verifies that Xvfb exposes a GLX
-renderer before launching. This allows a software OpenGL context but is not
-hardware acceleration. It can validate client boot, Iris/Sodium bootstrap,
-integrated world creation, block update packets, and the LevelChunk Mixin.
-It does not prove physical GPU behavior, Vulkan, shader compilation,
-shaderpack rendering, or GI output.
+The workflow installs Mesa llvmpipe and verifies that Xvfb exposes GLX, but
+Minecraft/LWJGL still reports `Couldn't find matching GLX visual` when creating
+its own OpenGL context. The successful probe therefore validates client boot,
+Iris/Sodium mod loading, integrated world creation, block update packets, and
+the LevelChunk Mixin only. GPU-backed Iris lifecycle, uploads, shader
+compilation, shaderpack rendering, Vulkan, and GI output remain unverified.
