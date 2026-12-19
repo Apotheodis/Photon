@@ -22,6 +22,7 @@ public final class Schematic {
     final int height;
     final int depth;
     private volatile int state;
+    private volatile boolean optimizing;
     private int[] hashVector;
 
     public Schematic(int width, int height, int depth) {
@@ -57,15 +58,29 @@ public final class Schematic {
 
     public synchronized CompletableFuture<Void> optimizeAsync(Executor executor) {
         Objects.requireNonNull(executor, "executor");
-        if (state != INITIALIZED) throw new IllegalStateException("Schematic must be initialized before optimization");
-        return CompletableFuture.runAsync(() -> {
-            SchematicAlgorithms.optimize(this);
-            state = OPTIMIZED;
-        }, executor);
+        if (state != INITIALIZED || optimizing) {
+            throw new IllegalStateException("Schematic must be initialized and idle before optimization");
+        }
+        optimizing = true;
+        try {
+            return CompletableFuture.runAsync(() -> {
+                try {
+                    SchematicAlgorithms.optimize(this);
+                    state = OPTIMIZED;
+                } finally {
+                    optimizing = false;
+                }
+            }, executor);
+        } catch (RuntimeException failure) {
+            optimizing = false;
+            throw failure;
+        }
     }
 
     public synchronized void optimize() {
-        if (state != INITIALIZED) throw new IllegalStateException("Schematic must be initialized before optimization");
+        if (state != INITIALIZED || optimizing) {
+            throw new IllegalStateException("Schematic must be initialized and idle before optimization");
+        }
         SchematicAlgorithms.optimize(this);
         state = OPTIMIZED;
     }
@@ -89,6 +104,7 @@ public final class Schematic {
     }
 
     public synchronized void reset() {
+        if (optimizing) throw new IllegalStateException("Cannot reset a schematic while optimization is running");
         System.arraycopy(rawData, 0, data, 0, data.length);
         hashVector = null;
         state = UNINITIALIZED;
