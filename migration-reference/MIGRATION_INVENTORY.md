@@ -102,6 +102,10 @@ The existing CI scaffold proves only that the empty 26.3 project packages and it
 - Authorization: repository `Port_Authorization.txt`; all attribution and non-commercial restrictions apply.
 
 
+## Automated baseline generation
+
+The source-recovery workflow now runs `tools/mapping_inventory.py` against the recovered Java tree. It downloads the pinned Fabric Intermediary 1.21.11 Tiny mapping and Mojang's 1.21.11 client ProGuard mappings, verifies both inputs (Git blob hash and Mojang SHA-1), runs the parser unit test, and uploads `photonics-1.21.11-mapping-baseline` with a 90-day retention. The CSV records identifier, occurrence count, Java file paths, mapped Mojang 1.21.11 owner/member names, descriptors, and unresolved/ambiguous state.
+
 ## Mapping transition facts
 
 - Fabric's official mapping migration guide states that 26.1 and later use unobfuscated Minecraft names and require migration from Yarn to Mojang mappings: https://docs.fabricmc.net/develop/porting/mappings/.
