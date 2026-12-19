@@ -1,0 +1,57 @@
+name: Minecraft 26.3 client runtime test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "build.gradle"
+      - "gradle.properties"
+      - ".github/workflows/minecraft-runtime-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  client-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle 9.8.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.2"
+
+      - name: Build Photonics
+        run: gradle --no-daemon clean build
+
+      - name: Stage Photonics in the client mod directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/mods
+          jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
+          test -n "$jar_file"
+          cp "$jar_file" run/mods/
+          echo "Staged $(basename "$jar_file")"
+
+      - name: Launch Minecraft 26.3 with Fabric
+        uses: headlesshq/mc-runtime-test@5.1.0
+        with:
+          mc: "26.3"
+          modloader: fabric
+          mc-runtime-test: fabric
+          java: "25"
+          fabric-api: "0.170.0+26.3"
+          xvfb: "true"
+          cache-mc: "github"
