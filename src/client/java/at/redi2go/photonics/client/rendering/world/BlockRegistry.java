@@ -11,12 +11,9 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Comparator;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -44,8 +41,6 @@ import org.joml.Vector3f;
  */
 public final class BlockRegistry implements AutoCloseable {
     public static final Schematic EMPTY_BLOCK = new Schematic(16, 16, 16);
-    private static final Set<String> DEFAULT_PROPERTIES =
-        Set.of("persistent", "distance", "waterlogged", "occupied");
     private static final String RESOURCE_PREFIX = "schematics/";
 
     private final MemoryManager memoryManager;
@@ -204,35 +199,11 @@ public final class BlockRegistry implements AutoCloseable {
     }
 
     public static String encodeBlockState(BlockState blockState) {
-        StringBuilder builder = new StringBuilder(
-            BuiltInRegistries.BLOCK.getKey(blockState.getBlock()).getPath()
-        );
-        blockState.getValues().entrySet().stream()
-            .filter(entry -> !DEFAULT_PROPERTIES.contains(entry.getKey().getName().toLowerCase(Locale.ROOT)))
-            .sorted(Comparator.comparing(entry -> entry.getKey().getName()))
-            .forEach(entry -> builder.append('-')
-                .append(entry.getKey().getName().toLowerCase(Locale.ROOT))
-                .append('_')
-                .append(entry.getValue().toString().toLowerCase(Locale.ROOT)));
-        return builder.toString();
+        return BlockStateKeyCodec.encode(blockState);
     }
 
     public static BlockState decodeBlockState(String encodedBlockState) {
-        if (encodedBlockState == null || encodedBlockState.isBlank()) return null;
-        int propertySeparator = encodedBlockState.indexOf('-');
-        String blockName = propertySeparator < 0
-            ? encodedBlockState
-            : encodedBlockState.substring(0, propertySeparator);
-
-        Optional<Block> block = BuiltInRegistries.BLOCK.getOptional(
-            Identifier.withDefaultNamespace(blockName)
-        );
-        if (block.isEmpty()) return null;
-
-        for (BlockState state : block.get().getStateDefinition().getPossibleStates()) {
-            if (encodeBlockState(state).equals(encodedBlockState)) return state;
-        }
-        return null;
+        return BlockStateKeyCodec.decode(encodedBlockState);
     }
 
     public static Consumer<Vector3f> decodeTransformation(String encodedTransformation) {
@@ -288,27 +259,7 @@ public final class BlockRegistry implements AutoCloseable {
     }
 
     public static BlockState cleanUpBlockState(BlockState blockState, boolean voxelizeVanillaRendered) {
-        if (blockState == null || blockState.isAir()) return null;
-        if (!voxelizeVanillaRendered && isVanillaRendered(blockState.getBlock())) return null;
-
-        Identifier key = BuiltInRegistries.BLOCK.getKey(blockState.getBlock());
-        if ("note_block".equals(key.getPath())) return blockState.getBlock().defaultBlockState();
-        return blockState;
-    }
-
-    private static boolean isVanillaRendered(Block block) {
-        Identifier key = BuiltInRegistries.BLOCK.getKey(block);
-        if (!"minecraft".equals(key.getNamespace())) return false;
-        String path = key.getPath();
-        return Set.of("water", "lava", "barrier", "end_portal", "end_gateway", "tripwire").contains(path)
-            || path.endsWith("_head")
-            || path.endsWith("_wall_head")
-            || path.endsWith("_sign")
-            || path.endsWith("_wall_sign")
-            || path.endsWith("_hanging_sign")
-            || path.endsWith("_wall_hanging_sign")
-            || path.endsWith("_banner")
-            || path.endsWith("_wall_banner");
+        return BlockStateKeyCodec.cleanUp(blockState, voxelizeVanillaRendered);
     }
 
     private static Schematic loadSchematicFromDisk(
