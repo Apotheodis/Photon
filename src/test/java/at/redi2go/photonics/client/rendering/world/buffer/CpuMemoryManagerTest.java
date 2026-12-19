@@ -95,6 +95,20 @@ final class CpuMemoryManagerTest {
     }
 
     @Test
+    void doesNotPretendToUploadWhenNoBackendUploaderIsConfigured() {
+        CpuMemoryManager manager = new CpuMemoryManager(16);
+        MemoryRegion region = manager.allocate(4);
+        RecordingOwner owner = new RecordingOwner(1, region, new ArrayList<>());
+        manager.queueUpload(owner);
+
+        assertThrows(IllegalStateException.class, manager::upload);
+        assertEquals(1, manager.pendingUploadCount());
+
+        manager.free(region);
+        manager.close();
+    }
+
+    @Test
     void rejectsForeignDoubleFreedAndLiveOnCloseRegions() {
         CpuMemoryManager first = new CpuMemoryManager(16);
         CpuMemoryManager second = new CpuMemoryManager(16);
