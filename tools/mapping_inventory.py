@@ -42,6 +42,28 @@ def read_tiny(path: Path):
     return classes, members
 
 
+def internal_name(name: str):
+    return name.replace(".", "/")
+
+
+def type_descriptor(type_name: str, named_to_obfuscated: dict[str, str]):
+    type_name = type_name.strip()
+    dimensions = 0
+    while type_name.endswith("[]"):
+        dimensions += 1
+        type_name = type_name[:-2].strip()
+    primitives = {
+        "void": "V", "boolean": "Z", "byte": "B", "char": "C",
+        "short": "S", "int": "I", "long": "J", "float": "F", "double": "D",
+    }
+    if type_name in primitives:
+        base = primitives[type_name]
+    else:
+        obfuscated = named_to_obfuscated.get(type_name, type_name)
+        base = "L" + internal_name(obfuscated) + ";"
+    return "[" * dimensions + base
+
+
 def read_mojang(path: Path):
     obfuscated_to_named = {}
     member_names = {"method": defaultdict(set), "field": defaultdict(set)}
@@ -54,8 +76,8 @@ def read_mojang(path: Path):
                 match = CLASS_LINE.match(raw.rstrip("\n"))
                 if match:
                     named, obfuscated = match.groups()
-                    current_owner = obfuscated
-                    obfuscated_to_named[obfuscated] = named
+                    current_owner = internal_name(obfuscated)
+                    obfuscated_to_named[current_owner] = named
                 else:
                     current_owner = None
                 continue
@@ -66,13 +88,26 @@ def read_mojang(path: Path):
             if "(" in left and left.endswith(")"):
                 match = METHOD_LINE.match(left)
                 if match:
-                    _return_type, named_member, _parameters = match.groups()
-                    member_names["method"][(current_owner, obfuscated_member)].add(named_member)
+                    return_type, named_member, parameter_text = match.groups()
+                    parameters = [] if not parameter_text.strip() else [
+                        value.strip() for value in parameter_text.split(",")
+                    ]
+                    named_to_obfuscated = {
+                        name: obf for obf, name in obfuscated_to_named.items()
+                    }
+                    descriptor = "(" + "".join(
+                        type_descriptor(value, named_to_obfuscated) for value in parameters
+                    ) + ")" + type_descriptor(return_type, named_to_obfuscated)
+                    member_names["method"][(current_owner, obfuscated_member, descriptor)].add(named_member)
             else:
                 match = FIELD_LINE.match(left)
                 if match:
-                    _field_type, named_member = match.groups()
-                    member_names["field"][(current_owner, obfuscated_member)].add(named_member)
+                    field_type, named_member = match.groups()
+                    named_to_obfuscated = {
+                        name: obf for obf, name in obfuscated_to_named.items()
+                    }
+                    descriptor = type_descriptor(field_type, named_to_obfuscated)
+                    member_names["field"][(current_owner, obfuscated_member, descriptor)].add(named_member)
     return obfuscated_to_named, member_names
 
 
@@ -119,7 +154,7 @@ def build_rows(source_dir: Path, tiny_path: Path, mojang_path: Path):
             for owner, official_member, descriptor in tiny_members[kind].get(identifier, []):
                 owners.add(owner)
                 descriptors.add(descriptor)
-                names = member_names[kind].get((owner, official_member), set())
+                names = member_names[kind].get((owner, official_member, descriptor), set())
                 owner_named = obfuscated_to_named.get(owner)
                 if owner_named is not None:
                     for name in names:
