@@ -6,7 +6,7 @@ The Minecraft 26.3 Fabric no-remap baseline now includes configuration startup l
 
 The original Photonics 0.3.4 default light catalog has been restored as the starting configuration: 63 groups, 137 block selectors, 108 unique block identifiers, and 19 voxelized-block entries. A focused 26.3 registry test deserializes the resource and builds its light list. The catalog originated from the 1.21.11 build; its registry-backed 26.3 deserialization and group-expansion test now passes in CI. This is configuration/registry validation, not in-game rendering validation.
 
-The frame-time debug entry is ported and compiles, but its Mixin accessor still needs an in-game 26.3 check. State-aware LightList lookups are available for block-state predicates and handheld-light selection, with tests confirming a default torch resolves and an unlit candle does not. The renderer, Iris/Sodium hooks, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising are not active. No functional 26.3 release is claimed.
+The frame-time debug entry is ported and compiles, but its Mixin accessor still needs an in-game 26.3 check. State-aware LightList lookups are available for block-state predicates and handheld-light selection, with tests confirming a default torch resolves and an unlit candle does not. A backend-neutral renderer lifecycle controller and resource-ownership tests are now present, but no GPU backend adapter or Iris/Sodium hook is connected. The renderer, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising are not active. No functional 26.3 release is claimed.
 
 ## Toolchain
 
