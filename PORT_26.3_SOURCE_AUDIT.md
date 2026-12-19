@@ -246,3 +246,14 @@ although the loaded patch-cache artifact path is explicitly
 profile now uses Sodium's documented `-Dsodium.checks.issue2561=false`
 workaround only for this known HeadlessMC version-detection false positive.
 This flag is not part of normal user launch instructions.
+
+
+After bypassing the HeadlessMC LWJGL version-detection false positive, the
+Minecraft client reached Photonics initialization and Iris selected the
+OpenGL backend. The process then terminated with SIGSEGV in
+`libjvm.so: Unsafe_PutFloat` immediately after Sodium's
+`MemoryIntrinsics` warning. The workflow now uploads `hs_err_pid*.log` and
+tries Java 25 with `-XX:-UseCompactObjectHeaders` to isolate a possible
+interaction between compact object headers, Sodium's Unsafe memory writes,
+and the HeadlessMC runtime. This is a diagnostic experiment, not a production
+JVM recommendation.
