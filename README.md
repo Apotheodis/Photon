@@ -52,5 +52,5 @@ The repository now includes a GitHub Actions workflow that launches Minecraft 26
 and the built Photonics JAR using HeadlessMC and a virtual display. The optional runtime probe creates a singleplayer world, changes a block on the
 integrated server, confirms the client receives it, and checks the LevelChunk
 update Mixin. See [MINECRAFT_RUNTIME_TESTING.md](MINECRAFT_RUNTIME_TESTING.md)
-for coverage and limitations. Software GL is used; physical GPU, Vulkan, and
-shaderpack validation remain separate gates.
+for coverage and limitations. The CI runtime uses Mesa llvmpipe through an Xorg dummy display; physical GPU,
+Vulkan, and shaderpack validation remain separate gates.
