@@ -226,3 +226,53 @@ its own OpenGL context. The successful probe therefore validates client boot,
 Iris/Sodium mod loading, integrated world creation, block update packets, and
 the LevelChunk Mixin only. GPU-backed Iris lifecycle, uploads, shader
 compilation, shaderpack rendering, Vulkan, and GI output remain unverified.
+
+
+## PR #46 — Xorg dummy GLX runtime (current branch)
+
+The cloud client workflow now installs `xserver-xorg-video-dummy` and starts
+Xorg with a virtual 1280×720 display, GLX enabled, and Mesa llvmpipe forced.
+The runtime launches with `xvfb: false` and uses the Xorg display directly.
+This targets the previous mismatch where `glxinfo` succeeded under Xvfb but
+Minecraft/LWJGL could not select a matching GLX visual. The runtime client
+probe remains enabled and must pass alongside the GLX preflight.
+
+
+The first Xorg-dummy run confirms Minecraft can reach the LWJGL prelaunch
+check; the earlier GLX visual failure is gone. Sodium then rejects the
+HeadlessMC-instrumented LWJGL because its detected version string is empty,
+although the loaded patch-cache artifact path is explicitly
+`org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3.jar`, matching the required 3.4.3. The CI
+profile now uses Sodium's documented `-Dsodium.checks.issue2561=false`
+workaround only for this known HeadlessMC version-detection false positive.
+This flag is not part of normal user launch instructions.
+
+
+After bypassing the HeadlessMC LWJGL version-detection false positive, the
+Minecraft client reached Photonics initialization and Iris selected the
+OpenGL backend. The process then terminated with SIGSEGV in
+`libjvm.so: Unsafe_PutFloat` immediately after Sodium's
+`MemoryIntrinsics` warning. The workflow now uploads `hs_err_pid*.log` and
+tries Java 25 with `-XX:-UseCompactObjectHeaders` to isolate a possible
+interaction between compact object headers, Sodium's Unsafe memory writes,
+and the HeadlessMC runtime. This is a diagnostic experiment, not a production
+JVM recommendation.
+
+
+To avoid HeadlessMC's patched LWJGL path, the workflow now retains the
+action's Xvfb mode but shadows `xvfb-run` with a shim that routes the launch
+command to the pre-started Xorg dummy display. This should use the real LWJGL
+3.4.3 jars rather than HeadlessMC's patched memory methods. The Sodium version
+check bypass and Java compact-header workaround have been removed from the
+current test profile. The next CI run must confirm that Sodium's Unsafe
+memory operations and Minecraft's GLX context both initialize successfully.
+
+
+The native-LWJGL run now completes the client runtime probe successfully.
+Minecraft still fails to create its OpenGL context with
+`Couldn't find matching GLX visual`, but Iris falls back to Vulkan 1.4.318
+on Mesa llvmpipe. The runtime log confirms the selected device is llvmpipe
+and the integrated-server block update reached the client; the LevelChunk
+Mixin diagnostic increased from 4,080 to 6,223. This is a successful
+software-Vulkan client simulation, not hardware GPU validation. The workflow
+also copies the resolved HeadlessMC log target into the uploaded artifact.

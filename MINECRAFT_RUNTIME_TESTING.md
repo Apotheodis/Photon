@@ -3,7 +3,7 @@
 The `Minecraft 26.3 client runtime test` workflow uses
 [headlesshq/mc-runtime-test](https://github.com/marketplace/actions/mc-runtime-test)
 to launch the actual Minecraft 26.3 Fabric client in a GitHub-hosted runner
-with Xvfb and Mesa's llvmpipe software OpenGL renderer.
+with an Xorg dummy display and Mesa's llvmpipe software OpenGL renderer.
 
 ## Runtime profile
 
@@ -34,12 +34,22 @@ probe does not pass. Logs and crash reports are uploaded as an artifact.
 
 This exercises the real Minecraft/Fabric/Iris/Sodium/Photonics loader stack,
 singleplayer world creation, chunk delivery, server-to-client block updates,
-and the LevelChunk Mixin. The workflow installs Mesa llvmpipe and verifies that Xvfb's GLX stack responds.
-However, the Minecraft/LWJGL client currently still reports `Couldn't find
-matching GLX visual` when creating its own OpenGL context. The runtime probe
-therefore validates world and block-update logic but does not yet validate
-Photonics' GPU-backed Iris lifecycle or rendered pixels. This is not hardware
-OpenGL and does not prove Vulkan compatibility or performance.
+and the LevelChunk Mixin. The workflow now starts an Xorg dummy display rather than Xvfb, installs Mesa
+llvmpipe, and verifies that the server exposes GLX visuals before launching
+Minecraft. The Xorg dummy driver is intended to provide a fuller GLX visual
+configuration than Xvfb. The MC-Runtime-Test action normally uses HeadlessMC's LWJGL patch when it runs
+without Xvfb. The workflow therefore keeps the action's Xvfb mode enabled but
+replaces its `xvfb-run` wrapper with a small shim that routes the game to the
+already-running Xorg dummy display. This avoids HeadlessMC's patched LWJGL
+memory functions while retaining the real Xorg GLX context. The earlier
+HeadlessMC path caused Sodium's version detector to report an empty LWJGL
+version and then crashed in `Unsafe_PutFloat`; neither Sodium's version-check
+bypass nor the Java compact-header workaround is used in the native-LWJGL run.
+Minecraft still rejects the OpenGL context with `Couldn't find matching GLX
+visual`, but Iris successfully falls back to Vulkan 1.4.318 on Mesa llvmpipe.
+The block-update probe passed with that Vulkan software backend. This is still
+software rendering, not a physical GPU; hardware OpenGL, physical Vulkan, and
+performance remain separate release gates.
 
 No shaderpack is loaded yet. Photonics still has no active voxel/GI render
 pass, so ReSTIR GI, temporal/spatial reservoir reuse, and SVGF cannot yet be
