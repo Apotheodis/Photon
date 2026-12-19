@@ -4,6 +4,7 @@ import at.redi2go.photonics.client.config.PhotonicsConfig;
 import at.redi2go.photonics.client.config.PhotonicsConfigWatcher;
 import at.redi2go.photonics.client.mixin.DebugScreenOverlayAccessor;
 import at.redi2go.photonics.client.render.PhotonicsRenderer;
+import at.redi2go.photonics.client.test.PhotonicsClientRuntimeTest;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +57,7 @@ public final class PhotonicsClient implements ClientModInitializer {
             PhotonicsRenderer.onClientStopping();
         });
         registerFrameTimeDebugEntry();
+        PhotonicsClientRuntimeTest.installIfRequested();
         Photonics.LOGGER.warn(
             "Photonics client bootstrap initialized; Iris lifecycle diagnostics are attached, "
                 + "but Photonics render passes and shader kernels are not active."
