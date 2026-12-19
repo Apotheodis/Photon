@@ -11,6 +11,7 @@ import java.util.Optional;
 
 /** Named definitions referenced from light groups using the *name syntax. */
 public final class LightDefines {
+    public static final LightDefines EMPTY = new LightDefines();
     Map<String, LightColor> colors = new LinkedHashMap<>();
     Map<String, LightIntensity> intensities = new LinkedHashMap<>();
     Map<String, LightRadius> radii = new LinkedHashMap<>();
