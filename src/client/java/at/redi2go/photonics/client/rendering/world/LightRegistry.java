@@ -170,6 +170,21 @@ public final class LightRegistry implements AutoCloseable {
         if (position != null) tracedLightPositions.remove(position.asLong());
     }
 
+    public void onSectionUnload(int chunkX, int sectionY, int chunkZ) {
+        tracedLightPositions.entrySet().removeIf(entry -> {
+            BlockPos position = BlockPos.of(entry.getKey());
+            return Math.floorDiv(position.getX(), 16) == chunkX
+                && Math.floorDiv(position.getY(), 16) == sectionY
+                && Math.floorDiv(position.getZ(), 16) == chunkZ;
+        });
+    }
+
+    public void clearTracedLights() {
+        tracedLightPositions.clear();
+        tracedLights = new LightInstance[0];
+        lightCount = 0;
+    }
+
     private void refreshTracedLights() {
         Level level = net.minecraft.client.Minecraft.getInstance().level;
         if (level == null) {
