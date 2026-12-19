@@ -74,7 +74,7 @@ public final class BlockRegistry implements AutoCloseable {
                 }
 
                 @Override
-                public void reload(ResourceManager resourceManager) {
+                public void onResourceManagerReload(ResourceManager resourceManager) {
                     reloadBlockModels(resourceManager);
                 }
             }
