@@ -9,6 +9,7 @@ import net.irisshaders.iris.vulkan.VulkanCommandBridge;
 import com.mojang.renderpearl.backend.vulkan.VulkanConst;
 import net.irisshaders.iris.vulkan.VulkanRenderBackend;
 import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL43C;
 import org.lwjgl.system.MemoryStack;
@@ -81,7 +82,7 @@ public final class IrisBackendCapabilities {
     }
 
     private static RendererLifecycle.Capabilities probeOpenGl() {
-        int target = GL11C.GL_TEXTURE_3D;
+        int target = GL12C.GL_TEXTURE_3D;
         int format = GL30C.GL_R32UI;
         return fromOpenGlQueries(
             GL43C.glGetInternalformati(target, format, GL43C.GL_INTERNALFORMAT_SUPPORTED),
