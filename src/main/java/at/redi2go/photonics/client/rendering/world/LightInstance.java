@@ -38,6 +38,24 @@ public final class LightInstance {
         this.index = index;
     }
 
+    public long blockPositionKey() {
+        return new net.minecraft.core.BlockPos(
+            (int) Math.floor(position.x),
+            (int) Math.floor(position.y),
+            (int) Math.floor(position.z)
+        ).asLong();
+    }
+
+    public float luminanceFrom(Vector3f samplePosition) {
+        return type.luminanceFrom(position, samplePosition);
+    }
+
+    public LightInstance withIndex(int index) {
+        LightInstance copy = new LightInstance(blockId, position, type);
+        copy.setIndex(index);
+        return copy;
+    }
+
     @Override
     public boolean equals(Object object) {
         if (this == object) return true;
