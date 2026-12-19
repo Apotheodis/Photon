@@ -80,10 +80,14 @@ final class IrisComputePipelineHandleTest {
         });
         RendererLifecycle lifecycle = new RendererLifecycle(() -> true);
         long generation = lifecycle.begin(CAPABILITIES);
-        lifecycle.own(new IrisComputePipelineHandle(delegate, lifecycle, generation));
+        IrisComputePipelineHandle handle = new IrisComputePipelineHandle(delegate, lifecycle, generation);
+        lifecycle.own(handle);
         lifecycle.activate();
 
-        IrisComputePipelineHandle handle = (IrisComputePipelineHandle) getOwnedHandleNotAccessible();
+        assertThrows(IllegalStateException.class,
+            () -> handle.dispatch(new Vector3i(1, 1, 1), null));
+        assertEquals(RendererLifecycle.State.FAILED, lifecycle.state());
+        assertEquals(1, closes.get());
     }
 
     private static ComputePipeline proxy(java.lang.reflect.InvocationHandler handler) {
@@ -92,9 +96,5 @@ final class IrisComputePipelineHandleTest {
             new Class<?>[] { ComputePipeline.class },
             handler
         ));
-    }
-
-    private static Object getOwnedHandleNotAccessible() {
-        return null;
     }
 }
