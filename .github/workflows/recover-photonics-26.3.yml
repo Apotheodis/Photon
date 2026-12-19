@@ -29,10 +29,18 @@ jobs:
             --output vineflower.jar
 
       - name: Decompile Photonics classes
+        shell: bash
         run: |
           mkdir -p build/recovered/src/main/java build/jar
           java -jar vineflower.jar -log=INFO "Photonics-0.3.4 (1).jar" build/decompiled-sources.jar
-          unzip -q build/decompiled-sources.jar -d build/recovered/src/main/java
+          while IFS= read -r entry; do
+            case "$entry" in
+              *.java)
+                mkdir -p "build/recovered/src/main/java/$(dirname "$entry")"
+                unzip -p build/decompiled-sources.jar "$entry" > "build/recovered/src/main/java/$entry"
+                ;;
+            esac
+          done < <(unzip -Z1 build/decompiled-sources.jar)
 
       - name: Restore original runtime resources
         shell: bash
