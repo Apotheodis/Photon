@@ -28,6 +28,15 @@ public final class PChunk implements MemoryOwner {
         }
         blocks.clear();
         Arrays.fill(blockAt, null);
+        if (schematic.getState() != Schematic.UNINITIALIZED) schematic.reset();
+        for (int x = 0; x < CHUNK_SIZE; x++) {
+            for (int y = 0; y < CHUNK_SIZE; y++) {
+                for (int z = 0; z < CHUNK_SIZE; z++) {
+                    schematic.setEntry(x, y, z, 0);
+                }
+            }
+        }
+        dirty = true;
     }
 
     public synchronized void set(int x, int y, int z, PBlock block, int skyBrightness) {
@@ -47,6 +56,9 @@ public final class PChunk implements MemoryOwner {
             MemoryRegion blockMemory = block.getMemory();
             if (blockMemory == null) {
                 throw new IllegalStateException("Block must be allocated before it is inserted into a chunk");
+            }
+            if (blockMemory.begin % PBlock.BYTE_SIZE != 0) {
+                throw new IllegalArgumentException("Block memory must be aligned to its record size");
             }
             int blockIndex = blockMemory.begin / PBlock.BYTE_SIZE;
             if (blockIndex < 1 || blockIndex > 8191) {
@@ -129,10 +141,6 @@ public final class PChunk implements MemoryOwner {
 
     public synchronized int getBlockReferenceCount(PBlock block) {
         return blocks.getInt(block);
-    }
-
-    public synchronized boolean isEmpty() {
-        return blocks.isEmpty();
     }
 
     @Override public int getSize() { return VOXEL_COUNT * Integer.BYTES; }
