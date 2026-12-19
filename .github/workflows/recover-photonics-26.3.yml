@@ -66,10 +66,45 @@ jobs:
           find build/recovered/src/main/java -name '*.java' | wc -l
           find build/recovered/src/main/resources -type f | wc -l
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Test mapping inventory parser
+        run: python -m unittest discover -s tests -v
+
+      - name: Generate 1.21.11 identifier mapping baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/mapping-input build/mapping-inventory
+          curl --fail --location --retry 3 \\
+            https://raw.githubusercontent.com/FabricMC/intermediary/916868752f6935dda70c4490404641a701335d81/mappings/1.21.11.tiny \\
+            --output build/mapping-input/1.21.11.tiny
+          test "$(git hash-object build/mapping-input/1.21.11.tiny)" = "c5e588231ea76aee3cae10e5a56febe46d892709"
+          curl --fail --location --retry 3 \\
+            https://piston-data.mojang.com/v1/objects/031a68bebf55d824f66d6573d8c752f0e1bf232a/client.txt \\
+            --output build/mapping-input/client.txt
+          echo "031a68bebf55d824f66d6573d8c752f0e1bf232a  build/mapping-input/client.txt" | sha1sum --check --status
+          python tools/mapping_inventory.py \\
+            --source-dir build/recovered/src/main/java \\
+            --intermediary-tiny build/mapping-input/1.21.11.tiny \\
+            --mojang-mappings build/mapping-input/client.txt \\
+            --output-dir build/mapping-inventory
+
+      - name: Upload 1.21.11 mapping baseline
+        uses: actions/upload-artifact@v4
+        with:
+          name: photonics-1.21.11-mapping-baseline
+          path: build/mapping-inventory/*
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Upload recovered source artifact
         uses: actions/upload-artifact@v4
         with:
           name: photonics-26.3-recovered-source
           path: build/Photonics-26.3-recovered-source.zip
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 90
