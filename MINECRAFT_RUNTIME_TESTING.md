@@ -37,8 +37,13 @@ singleplayer world creation, chunk delivery, server-to-client block updates,
 and the LevelChunk Mixin. The workflow now starts an Xorg dummy display rather than Xvfb, installs Mesa
 llvmpipe, and verifies that the server exposes GLX visuals before launching
 Minecraft. The Xorg dummy driver is intended to provide a fuller GLX visual
-configuration than Xvfb. This is still software rendering, not a physical GPU;
-Vulkan compatibility and performance remain separate release gates.
+configuration than Xvfb. HeadlessMC's LWJGL instrumentation makes Sodium's
+version detector report an empty installed version even though the loaded
+library path is LWJGL 3.4.3, the exact required version. The CI-only
+`-Dsodium.checks.issue2561=false` flag bypasses that false positive; it must
+not be copied into normal user launch arguments. This is still software
+rendering, not a physical GPU; Vulkan compatibility and performance remain
+separate release gates.
 
 No shaderpack is loaded yet. Photonics still has no active voxel/GI render
 pass, so ReSTIR GI, temporal/spatial reservoir reuse, and SVGF cannot yet be
