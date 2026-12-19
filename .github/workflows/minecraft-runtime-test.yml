@@ -89,15 +89,15 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: "llvmpipe"
 
-      - name: Verify Photonics client GameTest result
+      - name: Verify Photonics client runtime probe result
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           log_file="run/logs/latest.log"
           test -f "$log_file"
-          if grep -Fq "Client gametests failed with an exception" "$log_file"; then
-            echo "Fabric client GameTest reported a failure."
+          if grep -Fq "Photonics client runtime test failed:" "$log_file"; then
+            echo "Photonics client runtime probe reported a failure."
             exit 1
           fi
           grep -F "Client GameTest passed: integrated-server block update reached the client" "$log_file"
