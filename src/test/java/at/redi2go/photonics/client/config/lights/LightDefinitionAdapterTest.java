@@ -20,6 +20,7 @@ final class LightDefinitionAdapterTest {
             .registerTypeAdapter(LightIntensity.class, new LightIntensity.Adapter())
             .registerTypeAdapter(LightRadius.class, new LightRadius.Adapter())
             .registerTypeAdapter(LightFalloff.class, new LightFalloff.Adapter())
+            .registerTypeAdapter(LightBlock.class, new LightBlock.Adapter())
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES)
             .create();
     }
@@ -79,6 +80,35 @@ final class LightDefinitionAdapterTest {
             new java.io.StringReader("\"*torch_group\"")
         ));
         assertInstanceOf(at.redi2go.photonics.client.config.lights.block.LightBlockVariable.class, variable);
+    }
+
+    @Test
+    void deserializesHierarchicalLightGroups() {
+        String json = """
+            {
+              "color": "#123456",
+              "intensity": 2.0,
+              "radius": 6.0,
+              "falloff": 1.5,
+              "is_traced": true,
+              "blocks": ["minecraft:torch"],
+              "overrides": {
+                "soul": {
+                  "color": "#abcdef",
+                  "blocks": ["minecraft:soul_torch"]
+                }
+              }
+            }
+            """;
+        LightGroup group = gson().fromJson(json, LightGroup.class);
+        assertEquals("#123456", group.color.toHex());
+        assertEquals(2.0F, group.intensity.get());
+        assertEquals(6.0F, group.radius.get());
+        assertEquals(1.5F, group.falloff.get());
+        assertTrue(group.isTraced);
+        assertEquals(1, group.blocks.size());
+        assertTrue(group.overrides.containsKey("soul"));
+        assertEquals("#abcdef", group.overrides.get("soul").color.toHex());
     }
 
     @Test
