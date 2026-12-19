@@ -17,6 +17,10 @@ public final class LightDefines {
     Map<String, LightFalloff> falloffs = new LinkedHashMap<>();
 
     public void setOwner(Variable.Owner owner) {
+        if (colors == null) colors = new LinkedHashMap<>();
+        if (intensities == null) intensities = new LinkedHashMap<>();
+        if (radii == null) radii = new LinkedHashMap<>();
+        if (falloffs == null) falloffs = new LinkedHashMap<>();
         assignOwners(colors, owner);
         assignOwners(intensities, owner);
         assignOwners(radii, owner);
