@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Objects;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
@@ -56,10 +55,16 @@ public final class WorldRegistry implements AutoCloseable {
 
         ClientChunkEvents.CHUNK_LOAD.register(this::onChunkLoad);
         ClientChunkEvents.CHUNK_UNLOAD.register(this::onChunkUnload);
-        ClientWorldEvents.UNLOAD.register((client, world) -> {
-            if (world == activeLevel) clearWorld();
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            Level level = client.level;
+            if (level == null) {
+                if (activeLevel != null) clearWorld();
+                return;
+            }
+            if (activeLevel != null && activeLevel != level) clearWorld();
+            if (activeLevel == null) activeLevel = level;
+            tick(level);
         });
-        ClientTickEvents.END_WORLD_TICK.register(this::tick);
     }
 
     public synchronized void onChunkLoad(Level level, LevelChunk chunk) {
@@ -67,9 +72,9 @@ public final class WorldRegistry implements AutoCloseable {
         if (activeLevel != null && activeLevel != level) clearWorld();
         activeLevel = level;
 
-        int chunkX = chunk.getPos().x;
-        int chunkZ = chunk.getPos().z;
-        int minSection = level.getMinSection();
+        int chunkX = Math.floorDiv(chunk.getPos().getMinBlockX(), 16);
+        int chunkZ = Math.floorDiv(chunk.getPos().getMinBlockZ(), 16);
+        int minSection = Math.floorDiv(level.getMinBuildHeight(), 16);
         LevelChunkSection[] sections = chunk.getSections();
 
         for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
@@ -155,7 +160,7 @@ public final class WorldRegistry implements AutoCloseable {
         if (closed || chunk == null) return;
         int chunkX = chunk.getPos().x;
         int chunkZ = chunk.getPos().z;
-        int minSection = level == null ? 0 : level.getMinSection();
+        int minSection = level == null ? 0 : Math.floorDiv(level.getMinBuildHeight(), 16);
         LevelChunkSection[] sections = chunk.getSections();
         for (int i = 0; i < sections.length; i++) {
             int sectionY = minSection + i;
@@ -224,7 +229,7 @@ public final class WorldRegistry implements AutoCloseable {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
 
-        Vec3 camera = client.gameRenderer.getMainCamera().getPosition();
+        Vec3 camera = client.player.getEyePosition();
         Vector3f cameraPosition = new Vector3f((float) camera.x, (float) camera.y, (float) camera.z);
         PBlockPos nextOffset = calculateOffset(cameraPosition);
         if (currentOffset == null) {
