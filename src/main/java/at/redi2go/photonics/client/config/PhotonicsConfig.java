@@ -52,6 +52,7 @@ public final class PhotonicsConfig implements Variable.Owner {
     private static volatile LightList lightList = new LightList();
     private static final Set<LightsProvider> LIGHTS_PROVIDERS = new LinkedHashSet<>();
     private static final Set<Observer<?>> OBSERVERS = new LinkedHashSet<>();
+    private static LightsProvider shaderPackProvider;
 
     static {
         LIGHTS_PROVIDERS.add(new LightsProvider() {
@@ -85,6 +86,22 @@ public final class PhotonicsConfig implements Variable.Owner {
     private transient int revision;
 
     private PhotonicsConfig() {
+    }
+
+
+    public static <T> T fromJson(String json, Class<T> type) {
+        return GSON.fromJson(json, type);
+    }
+
+    public static synchronized void setShaderPackProvider(LightsProvider provider) {
+        if (shaderPackProvider == provider) return;
+        if (shaderPackProvider != null) {
+            removeLightProvider(shaderPackProvider);
+        }
+        shaderPackProvider = provider;
+        if (provider != null) {
+            registerLightProvider(provider);
+        }
     }
 
     public static PhotonicsConfig getInstance() {
