@@ -1,0 +1,76 @@
+name: Minecraft 26.3 client runtime test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "build.gradle"
+      - "gradle.properties"
+      - ".github/workflows/minecraft-runtime-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  client-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle 9.8.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.2"
+
+      - name: Build Photonics
+        run: gradle --no-daemon clean build
+
+      - name: Stage Photonics in the client mod directory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/mods
+          jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
+          test -n "$jar_file"
+          cp "$jar_file" run/mods/
+          echo "Staged $(basename "$jar_file")"
+
+      - name: Install Fabric API, Iris, and Sodium
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0%2B26.3/fabric-api-0.170.0%2B26.3.jar" \
+            --output run/mods/fabric-api-0.170.0+26.3.jar
+          for entry in "fvZhQOqk iris-1.12.3+26.3.jar" "WpLMZKBh sodium-0.9.4+26.3.jar"; do
+            read -r version_id filename <<< "$entry"
+            download_url="$(curl --fail --silent --show-error --location --retry 3 \
+              "https://api.modrinth.com/v2/version/${version_id}" | \
+              python3 -c 'import json,sys; data=json.load(sys.stdin); print(next(item["url"] for item in data["files"] if item.get("primary")))')"
+            curl --fail --location --retry 3 "$download_url" --output "run/mods/$filename"
+          done
+          for mod in run/mods/fabric-api-*.jar run/mods/iris-*.jar run/mods/sodium-*.jar; do
+            jar tf "$mod" | grep -q 'fabric.mod.json'
+            echo "Verified mod metadata: $mod"
+          done
+
+      - name: Launch Minecraft 26.3 with Fabric
+        uses: headlesshq/mc-runtime-test@5.1.0
+        with:
+          mc: "26.3"
+          modloader: fabric
+          mc-runtime-test: fabric
+          java: "25"
+          fabric-api: "none"
+          xvfb: "true"
+          cache-mc: "github"
