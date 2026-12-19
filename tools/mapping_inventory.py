@@ -65,49 +65,48 @@ def type_descriptor(type_name: str, named_to_obfuscated: dict[str, str]):
 
 
 def read_mojang(path: Path):
+    lines = path.read_text(encoding="utf-8").splitlines()
     obfuscated_to_named = {}
+    for raw in lines:
+        if raw and not raw[0].isspace() and not raw.lstrip().startswith("#"):
+            match = CLASS_LINE.match(raw)
+            if match:
+                named, obfuscated = match.groups()
+                obfuscated_to_named[internal_name(obfuscated)] = named
+    named_to_obfuscated = {
+        name: obf for obf, name in obfuscated_to_named.items()
+    }
+
     member_names = {"method": defaultdict(set), "field": defaultdict(set)}
     current_owner = None
-    with path.open(encoding="utf-8") as stream:
-        for raw in stream:
-            if not raw.strip() or raw.lstrip().startswith("#"):
-                continue
-            if not raw[0].isspace():
-                match = CLASS_LINE.match(raw.rstrip("\n"))
-                if match:
-                    named, obfuscated = match.groups()
-                    current_owner = internal_name(obfuscated)
-                    obfuscated_to_named[current_owner] = named
-                else:
-                    current_owner = None
-                continue
-            if current_owner is None or " -> " not in raw:
-                continue
-            left, obfuscated_member = raw.strip().rsplit(" -> ", 1)
-            left = re.sub(r"^\d+:\d+:", "", left)
-            if "(" in left and left.endswith(")"):
-                match = METHOD_LINE.match(left)
-                if match:
-                    return_type, named_member, parameter_text = match.groups()
-                    parameters = [] if not parameter_text.strip() else [
-                        value.strip() for value in parameter_text.split(",")
-                    ]
-                    named_to_obfuscated = {
-                        name: obf for obf, name in obfuscated_to_named.items()
-                    }
-                    descriptor = "(" + "".join(
-                        type_descriptor(value, named_to_obfuscated) for value in parameters
-                    ) + ")" + type_descriptor(return_type, named_to_obfuscated)
-                    member_names["method"][(current_owner, obfuscated_member, descriptor)].add(named_member)
-            else:
-                match = FIELD_LINE.match(left)
-                if match:
-                    field_type, named_member = match.groups()
-                    named_to_obfuscated = {
-                        name: obf for obf, name in obfuscated_to_named.items()
-                    }
-                    descriptor = type_descriptor(field_type, named_to_obfuscated)
-                    member_names["field"][(current_owner, obfuscated_member, descriptor)].add(named_member)
+    for raw in lines:
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if not raw[0].isspace():
+            match = CLASS_LINE.match(raw)
+            current_owner = internal_name(match.group(2)) if match else None
+            continue
+        if current_owner is None or " -> " not in raw:
+            continue
+        left, obfuscated_member = raw.strip().rsplit(" -> ", 1)
+        left = re.sub(r"^\d+:\d+:", "", left)
+        if "(" in left and left.endswith(")"):
+            match = METHOD_LINE.match(left)
+            if match:
+                return_type, named_member, parameter_text = match.groups()
+                parameters = [] if not parameter_text.strip() else [
+                    value.strip() for value in parameter_text.split(",")
+                ]
+                descriptor = "(" + "".join(
+                    type_descriptor(value, named_to_obfuscated) for value in parameters
+                ) + ")" + type_descriptor(return_type, named_to_obfuscated)
+                member_names["method"][(current_owner, obfuscated_member, descriptor)].add(named_member)
+        else:
+            match = FIELD_LINE.match(left)
+            if match:
+                field_type, named_member = match.groups()
+                descriptor = type_descriptor(field_type, named_to_obfuscated)
+                member_names["field"][(current_owner, obfuscated_member, descriptor)].add(named_member)
     return obfuscated_to_named, member_names
 
 
