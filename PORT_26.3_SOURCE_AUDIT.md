@@ -184,3 +184,20 @@ This is initialization and storage staging only. No WorldRegistry currently feed
 5. Port voxel model compilation for vanilla baked models; custom VOX resources are supported, but missing models currently use EMPTY_BLOCK.
 6. Compile the voxel/GI shader set, then verify ReSTIR GI, temporal/spatial reuse, and denoising.
 7. Launch separate OpenGL and Vulkan clients and verify resource teardown, shader-pack reload, chunk lifecycle, and rendering before release.
+
+
+## PR #42 — WorldRegistry client chunk ingestion (current branch)
+
+The current branch adds a client-side WorldRegistry that listens to Fabric client chunk load/unload and world unload events. It scans non-air block states into sparse 16³ PChunk sections, resolves and allocates PBlocks, tracks traced lights, and frees block references on section unload. End-of-world tick computes camera-centered spatial offsets, compiles the LightRegistry bins using the live chunk-empty predicate, and stages block/chunk/light/mapping/registry uploads. A public single-block update method is available for a future LevelChunk mixin but is not wired yet.
+
+The registry uses a fixed 4,096-section buffer and skips further sections after capacity is reached, with a one-time warning. Sections without custom VOX models still point to EMPTY_BLOCK because the recovered vanilla baked-model BlockBuilder has not been ported. This branch has not yet been client-launched; Fabric event compatibility, chunk coordinate handling, buffer uploads, and performance remain CI-only until runtime tests are completed.
+
+## Updated next steps
+
+1. Wire single-block state changes through a verified LevelChunk Mixin and test reference-count correctness.
+2. Add capacity/eviction policy or a configurable section budget for large render distances.
+3. Migrate Sodium 0.9.4 chunk/terrain ingestion and avoid duplicate chunk scans where possible.
+4. Bind block, chunk, light, mapping, and spatial-bin buffers to validated Iris render/compute phases.
+5. Port vanilla baked-model voxelization and validate custom VOX resource reload.
+6. Compile voxel/GI shaders, then validate ReSTIR GI, temporal/spatial reuse, and SVGF.
+7. Launch separate OpenGL and Vulkan clients and verify world transitions, chunk updates/unloads, buffer teardown, and shader-pack reload before release.
