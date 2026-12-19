@@ -101,7 +101,7 @@ public final class ShaderPackLights implements LightsProvider, Variable.Owner {
     }
 
     private static Optional<Block> lookup(NamespacedId id) {
-        Identifier identifier = Identifier.fromNamespaceAndPath(id.getNamespace(), id.getName());
+        Identifier identifier = Identifier.parse(id.toString());
         return Optional.ofNullable(BuiltInRegistries.BLOCK.getValue(identifier));
     }
 
@@ -128,9 +128,7 @@ public final class ShaderPackLights implements LightsProvider, Variable.Owner {
 
             if (tags != null) {
                 for (TagEntry entry : tags) {
-                    Identifier identifier = Identifier.fromNamespaceAndPath(
-                        entry.id().getNamespace(), entry.id().getName()
-                    );
+                    Identifier identifier = Identifier.parse(entry.id().toString());
                     TagKey<Block> key = TagKey.create(Registries.BLOCK, identifier);
                     BuiltInRegistries.BLOCK.getTag(key).ifPresent(holders -> {
                         for (Holder<Block> holder : holders) {
