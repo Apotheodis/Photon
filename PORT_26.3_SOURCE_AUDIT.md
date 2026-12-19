@@ -135,3 +135,29 @@ The client initializer remains intentionally limited: it does not yet load the c
 6. **Shader validation:** compile Photonics core shaders and each supported patch family; preserve and test ReSTIR temporal/spatial reuse and denoising.
 7. **Runtime verification and release gate:** add a reproducible client smoke-test environment and test loading, reload, enable/disable, voxel passes, GI buffers, and renderer lifecycle. Publish only after build, shader, and client checks pass; preserve Redi2Go attribution and all authorization restrictions.
 
+
+
+## PRs #10–20 — configuration, catalog, and client diagnostics
+
+The following milestones are now merged into `main`:
+
+- PR #10: configuration startup loading, default config creation, normalization, and atomic persistence.
+- PR #11: typed named color/intensity/radius/falloff definitions and adapter infrastructure.
+- PR #13: block selectors and block/tag/NBT predicates migrated to 26.3 APIs.
+- PR #15: hierarchical light groups, inherited properties, block-light records, LightList assembly and priority sorting, and provider registration. PR #14 was closed unmerged as a stale/conflicting attempt.
+- PR #16: debounced config-file watcher, client-thread reload dispatch, and client-shutdown cleanup.
+- PR #18: restored the Photonics 0.3.4 default light catalog. Registry-backed tests pass against the 26.3 build, covering 63 groups, 137 selectors, 108 unique block IDs, and 19 voxelized-block entries. The original duplicate waxed bulb selector was corrected in the port, and `enable_voxelized_blocks` is explicit.
+- PR #19: client-only frame-time debug entry and DebugScreenOverlay accessor. It compiles and passes CI; runtime Mixin target validation is still pending.
+- PR #20: state-aware LightList lookup using a synthetic LevelReader view. Tests verify default torch selection and reject the unlit default candle for the lit-candle rule.
+
+Current `main` after PR #20 is `82c20292de713a501dca23a56986f2f1fdacfee6`. The config/catalog test gate passes on Java 25 and Gradle 9.8.2. These checks do not replace a Minecraft client launch or shader compilation.
+
+## Updated implementation order
+
+1. **Configuration and light data:** migrated and CI-tested. Remaining work is edge-case coverage and live reload verification.
+2. **Renderer lifecycle and GPU resource ownership:** next. Establish render-thread ownership, resize/world-reload teardown, and a backend-aware buffer/image abstraction before enabling any rendering hooks.
+3. **Iris 1.12.3 integration:** migrate pipeline hooks against the 26.3 API. Do not reuse the old 1.21.11 constructor injection into CompositeRenderer; the current pipeline constructs distinct begin/prepare/deferred/composite/final renderers and exposes different lifecycle stages.
+4. **Sodium 0.9.4 integration:** migrate terrain/chunk hooks against the exact 26.3 release and verify the new chunk render-pass interfaces.
+5. **Shader validation:** compile core Photonics shaders and each supported shader-pack patch family; preserve ReSTIR temporal/spatial reuse and denoising.
+6. **Runtime verification:** launch a reproducible 26.3 client with Iris and Sodium, verify loading, config reload, shader-pack enable/disable, voxel passes, GI buffers, and complete resource teardown. Publish only after build, shader, and client checks pass.
+
