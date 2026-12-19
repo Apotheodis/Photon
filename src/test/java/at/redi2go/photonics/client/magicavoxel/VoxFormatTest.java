@@ -20,8 +20,8 @@ final class VoxFormatTest {
         MagicaVox.Vox parsed = VoxReader.readToVox(new ByteArrayInputStream(bytes));
 
         assertEquals(200, parsed.version);
-        MagicaVox.Size size = parsed.main.get(MagicaVox.Size.class).get(0).content;
-        MagicaVox.Voxels voxels = parsed.main.get(MagicaVox.Voxels.class).get(0).content;
+        MagicaVox.Size size = (MagicaVox.Size) parsed.main.get(MagicaVox.Size.class).get(0).content;
+        MagicaVox.Voxels voxels = (MagicaVox.Voxels) parsed.main.get(MagicaVox.Voxels.class).get(0).content;
         assertEquals(2, size.width);
         assertEquals(2, size.height);
         assertEquals(2, size.depth);
@@ -65,11 +65,11 @@ final class VoxFormatTest {
             () -> VoxReader.readToVox(new ByteArrayInputStream(new byte[] { 'V', 'O', 'X', ' ' })));
 
         MagicaVox.Vox nonCube = sampleVox(true);
-        MagicaVox.Size size = nonCube.main.get(MagicaVox.Size.class).get(0).content;
+        MagicaVox.Size size = (MagicaVox.Size) nonCube.main.get(MagicaVox.Size.class).get(0).content;
         size.width = 3;
         size.depth = 2;
         size.height = 2;
-        MagicaVox.Voxels voxels = nonCube.main.get(MagicaVox.Voxels.class).get(0).content;
+        MagicaVox.Voxels voxels = (MagicaVox.Voxels) nonCube.main.get(MagicaVox.Voxels.class).get(0).content;
         voxels.size = size;
         voxels.voxels = new byte[12];
         assertThrows(IllegalArgumentException.class,
