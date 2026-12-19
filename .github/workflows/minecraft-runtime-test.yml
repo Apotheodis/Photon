@@ -100,7 +100,7 @@ jobs:
             echo "Photonics client runtime probe reported a failure."
             exit 1
           fi
-          grep -F "Client GameTest passed: integrated-server block update reached the client" "$log_file"
+          grep -F "Client runtime test passed: integrated-server block update reached the client" "$log_file"
 
       - name: Upload Minecraft client logs
         if: always()
