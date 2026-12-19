@@ -69,10 +69,7 @@ def transform_text(source: str, mappings):
             if owner and member:
                 static_imports_to_add.add(f"import static {java_name(owner)}.{member};")
         elif class_refs:
-            imported_class = mappings["class"].get(class_refs[-1])
-            if imported_class:
-                imports_to_add.add(java_name(imported_class))
-        removed_import_lines.add(line)
+            removed_import_lines.add(line)
 
     existing_simple_names = {
         import_name.rsplit(".", 1)[-1]
@@ -118,11 +115,11 @@ def transform_text(source: str, mappings):
         )
         transformed = transformed.replace(
             "net.minecraft." + identifier,
-            full_name,
+            java_name(full_name),
         )
         transformed = transformed.replace(
             "com.mojang." + identifier,
-            full_name,
+            java_name(full_name),
         )
 
     for identifier, replacement in class_replacements.items():
