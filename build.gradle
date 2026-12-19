@@ -45,6 +45,7 @@ dependencies {
     compileOnly "maven.modrinth:AANobbMI:${project.sodium_version_id}"
 
     testImplementation "org.junit.jupiter:junit-jupiter:5.12.2"
+    testImplementation "maven.modrinth:YL57xq9U:${project.iris_version_id}"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
