@@ -104,7 +104,7 @@ The existing CI scaffold proves only that the empty 26.3 project packages and it
 
 ## Automated baseline generation
 
-The source-recovery workflow now runs `tools/mapping_inventory.py` against the recovered Java tree. It downloads the pinned Fabric Intermediary 1.21.11 Tiny mapping and Mojang's 1.21.11 client ProGuard mappings, verifies both inputs (Git blob hash and Mojang SHA-1), runs the parser unit test, and uploads `photonics-1.21.11-mapping-baseline` with a 90-day retention. The CSV records identifier, occurrence count, Java file paths, mapped Mojang 1.21.11 owner/member names, descriptors, and unresolved/ambiguous state.
+The source-recovery workflow now runs `tools/mapping_inventory.py` against the recovered Java tree, then `tools/remap_source_names.py` to create a mechanically renamed 1.21.11 source candidate. It downloads the pinned Fabric Intermediary 1.21.11 Tiny mapping and Mojang's 1.21.11 client ProGuard mappings, verifies both inputs (Git blob hash and Mojang SHA-1), runs the parser unit test, and uploads `photonics-1.21.11-mapping-baseline` with a 90-day retention. The CSV records identifier, occurrence count, Java file paths, mapped Mojang 1.21.11 owner/member names, descriptors, and unresolved/ambiguous state. The workflow also publishes `photonics-1.21.11-named-source`, containing the 142 renamed Java files and unchanged runtime resources. The transformed source is a review baseline only; it is not compiled or included in the active 26.3 source set.
 
 ## Verified mapping baseline results
 
