@@ -55,7 +55,6 @@ class SourceRemapperTests(unittest.TestCase):
         result, counts = transform_text(source, mappings)
         self.assertIn("import com.mojang.blaze3d.vertex.VertexFormat.Element;", result)
         self.assertIn("Element element", result)
-        self.assertIn("net.minecraft.client", result) if False else None
         self.assertIn("com.mojang.blaze3d.vertex.VertexFormat.Element", result)
         self.assertIn("Lcom/mojang/blaze3d/vertex/VertexFormat$Element;getElement()V", result)
         self.assertEqual(counts["unresolved_tokens"], 0)
