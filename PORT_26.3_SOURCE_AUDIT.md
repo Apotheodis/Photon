@@ -266,3 +266,13 @@ command to the pre-started Xorg dummy display. This should use the real LWJGL
 check bypass and Java compact-header workaround have been removed from the
 current test profile. The next CI run must confirm that Sodium's Unsafe
 memory operations and Minecraft's GLX context both initialize successfully.
+
+
+The native-LWJGL run now completes the client runtime probe successfully.
+Minecraft still fails to create its OpenGL context with
+`Couldn't find matching GLX visual`, but Iris falls back to Vulkan 1.4.318
+on Mesa llvmpipe. The runtime log confirms the selected device is llvmpipe
+and the integrated-server block update reached the client; the LevelChunk
+Mixin diagnostic increased from 4,080 to 6,223. This is a successful
+software-Vulkan client simulation, not hardware GPU validation. The workflow
+also copies the resolved HeadlessMC log target into the uploaded artifact.
