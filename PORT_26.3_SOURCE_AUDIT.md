@@ -276,3 +276,15 @@ and the integrated-server block update reached the client; the LevelChunk
 Mixin diagnostic increased from 4,080 to 6,223. This is a successful
 software-Vulkan client simulation, not hardware GPU validation. The workflow
 also copies the resolved HeadlessMC log target into the uploaded artifact.
+
+
+## PR #48 — Iris pipeline activation regression gate (current branch)
+
+The runtime probe now remains in the singleplayer world for up to 20 additional
+client ticks after the block-update test. It requires
+`PhotonicsRenderer.lifecycle()` to reach `ACTIVE` and verifies that the
+allocator plus BlockRegistry, LightRegistry, and WorldRegistry are all
+initialized. This will distinguish "Iris created a world pipeline" from
+"Photonics' Iris begin-render hook actually initialized its resources". If
+the Vulkan pipeline does not call the current IrisRenderingPipeline mixin,
+the test will fail and guide a backend-specific lifecycle hook migration.
