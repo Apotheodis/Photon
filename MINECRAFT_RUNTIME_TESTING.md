@@ -45,8 +45,11 @@ memory functions while retaining the real Xorg GLX context. The earlier
 HeadlessMC path caused Sodium's version detector to report an empty LWJGL
 version and then crashed in `Unsafe_PutFloat`; neither Sodium's version-check
 bypass nor the Java compact-header workaround is used in the native-LWJGL run.
-This is still software rendering, not a physical GPU; Vulkan compatibility
-and performance remain separate release gates.
+Minecraft still rejects the OpenGL context with `Couldn't find matching GLX
+visual`, but Iris successfully falls back to Vulkan 1.4.318 on Mesa llvmpipe.
+The block-update probe passed with that Vulkan software backend. This is still
+software rendering, not a physical GPU; hardware OpenGL, physical Vulkan, and
+performance remain separate release gates.
 
 No shaderpack is loaded yet. Photonics still has no active voxel/GI render
 pass, so ReSTIR GI, temporal/spatial reservoir reuse, and SVGF cannot yet be
