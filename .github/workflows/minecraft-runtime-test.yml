@@ -69,8 +69,9 @@ jobs:
         with:
           mc: "26.3"
           modloader: fabric
-          mc-runtime-test: fabric
+          mc-runtime-test: none
           java: "25"
           fabric-api: "none"
           xvfb: "true"
+          headlessmc-command: '--jvm "-Dfabric.client.gametest -Dfabric.client.gametest.modid=photonics"'
           cache-mc: "github"
