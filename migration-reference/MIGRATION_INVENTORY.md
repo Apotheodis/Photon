@@ -108,7 +108,7 @@ The source-recovery workflow now runs `tools/mapping_inventory.py` against the r
 
 ## Verified mapping baseline results
 
-The latest CI mapping artifact resolves all 460 unique intermediary identifiers found in the 142 recovered Java files: 131/131 class IDs, 190/190 method IDs, and 139/139 field IDs. The parser matches method and field entries by owner, official member name, and JVM descriptor; it normalizes package-qualified official class names and resolves Mojang ProGuard types before descriptor comparison. The mapping CSV includes source paths and occurrence counts. Artifact: [workflow run #?](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50469981532), artifact ID `17302592070`, SHA-256 `7dda19f8ac57f34397967abc9bb09a7f9888a79ddc8f9b2ec3d489285307d5cd`, expires 2027-03-19.
+The latest CI mapping artifact resolves all 460 unique intermediary identifiers found in the 142 recovered Java files: 131/131 class IDs, 190/190 method IDs, and 139/139 field IDs. The parser matches method and field entries by owner, official member name, and JVM descriptor; it normalizes package-qualified official class names and resolves Mojang ProGuard types before descriptor comparison. The mapping CSV includes source paths and occurrence counts. Artifact: [workflow run #16](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50469981532), artifact ID `17302592070`, SHA-256 `7dda19f8ac57f34397967abc9bb09a7f9888a79ddc8f9b2ec3d489285307d5cd`, expires 2027-03-19.
 
 These are names for the 1.21.11 baseline, not evidence that the methods remain present or behave the same in 26.3.
 
