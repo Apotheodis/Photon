@@ -104,3 +104,10 @@ The successful build emitted 10 compiler warnings. The most important is:
 - `ProgramIdMixin.java:20`: Mixin annotation processing could not find the target for the `@Shadow` field `$VALUES` in `net.irisshaders.iris.shaderpack.loading.ProgramId`.
 
 The remaining warnings concern deprecated Minecraft `ResourceLocation` constructors and the Forge `ModLoadingContext.get()` call. The missing-shadow warning must be investigated against the actual runtime Iris/Oculus class before treating the older port as runtime-clean. The 26.3 binary does include a `ProgramIdMixin` class, but its bytecode and mixin configuration have not yet been decompiled, so its exact 26.3 implementation is still unverified.
+
+
+## Recovery automation status
+
+A Java 25 / Vineflower 1.12.0 GitHub Actions workflow has been added at `.github/workflows/recover-photonics-26.3.yml`. It decompiles the checked-in Photonics JAR, restores non-class runtime resources, packages the result as a 14-day workflow artifact, and does not automatically commit decompiled files. The workflow is active, but no run/artifact has been produced yet; it currently needs a manual **Actions → Recover Photonics 26.3 sources → Run workflow** dispatch (the GitHub connector used for this audit cannot dispatch workflows).
+
+The audit and workflow are in [PR #1](https://github.com/DissipateIn/Photonics-26.3/pull/1). It remains open and has not been merged into `main`.
