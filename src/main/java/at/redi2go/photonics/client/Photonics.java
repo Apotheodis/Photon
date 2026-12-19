@@ -1,24 +1,21 @@
 package at.redi2go.photonics.client;
 
 import java.nio.file.Path;
+import java.util.Objects;
+import java.util.function.Consumer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.fabricmc.loader.api.Version;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Common Photonics bootstrap migrated to Minecraft 26.3 named APIs.
  *
- * Configuration loading, the client renderer, Iris/Sodium hooks, voxel passes,
- * ReSTIR GI, and denoising remain separate migration tasks and are not enabled
- * by this entrypoint.
+ * Client-only chat delivery is installed by PhotonicsClient. Configuration
+ * loading, the renderer, Iris/Sodium hooks, voxel passes, ReSTIR GI, and
+ * denoising remain separate migration tasks and are not enabled here.
  */
 public final class Photonics implements ModInitializer {
     public static final String MOD_ID = "photonics";
@@ -30,16 +27,8 @@ public final class Photonics implements ModInitializer {
     public static Version VERSION;
     public static String MOD_VERSION;
 
-    private static final Component PREFIX = Component.literal("[")
-        .setStyle(Style.EMPTY.withColor(ChatFormatting.DARK_GRAY))
-        .append(
-            Component.literal(MOD_ID)
-                .setStyle(Style.EMPTY.withColor(ChatFormatting.YELLOW))
-        )
-        .append(
-            Component.literal("] ")
-                .setStyle(Style.EMPTY.withColor(ChatFormatting.DARK_GRAY))
-        );
+    private static volatile Consumer<String> statusMessageHandler =
+        message -> LOGGER.info("[{}] {}", MOD_ID, message);
 
     @Override
     public void onInitialize() {
@@ -51,6 +40,10 @@ public final class Photonics implements ModInitializer {
         MOD_VERSION = VERSION.getFriendlyString();
 
         LOGGER.info("Initialized Photonics {} bootstrap for Minecraft 26.3.", MOD_VERSION);
+    }
+
+    public static void setStatusMessageHandler(Consumer<String> handler) {
+        statusMessageHandler = Objects.requireNonNull(handler, "handler");
     }
 
     public static void info(String message, Object... arguments) {
@@ -70,15 +63,6 @@ public final class Photonics implements ModInitializer {
     }
 
     public static void sendStatusMessage(String message) {
-        MutableComponent status = Component.empty()
-            .append(PREFIX)
-            .append(
-                Component.literal(message)
-                    .setStyle(Style.EMPTY.withColor(ChatFormatting.WHITE))
-            );
-
-        Minecraft.getInstance().gui
-            .chatListener()
-            .handleSystemMessage(status, true);
+        statusMessageHandler.accept(message);
     }
 }
