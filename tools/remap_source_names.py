@@ -182,7 +182,7 @@ def transform_tree(source_dir: Path, mapping_csv: Path, output_dir: Path):
         target_path.write_text(transformed, encoding="utf-8")
         totals.update(counts)
 
-    report_path = output_dir.parent / "REMAP_REPORT.md"
+    report_path = output_dir.parent.parent / "REMAP_REPORT.md"
     report = [
         "# Photonics 1.21.11 named-source candidate",
         "",
