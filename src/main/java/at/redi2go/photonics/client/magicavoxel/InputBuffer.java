@@ -55,6 +55,10 @@ public final class InputBuffer {
         return buffer.remaining();
     }
 
+    public void skipRemaining() {
+        buffer.position(buffer.limit());
+    }
+
     public int getIndex() {
         return buffer.position();
     }
