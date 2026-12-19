@@ -99,8 +99,8 @@ def transform_text(source: str, mappings):
             class_replacements[identifier] = java_name(full_name)
         else:
             class_replacements[identifier] = simple
-            if not full_name.startswith("java.lang.") and full_name not in existing_non_mapping_imports:
-                imports_to_add.add(full_name)
+            if not full_name.startswith("java.lang.") and java_name(full_name) not in existing_non_mapping_imports:
+                imports_to_add.add(java_name(full_name))
 
     # Remove old intermediary imports before replacing tokens in code.
     lines = [line for line in source.splitlines() if line not in removed_import_lines]
