@@ -72,7 +72,7 @@ final class LightDefinitionAdapterTest {
         LightColor unresolved;
         try {
             unresolved = new LightColor.Adapter().read(
-                new com.google.gson.stream.JsonReader(new java.io.StringReader("\\\"*missing\\\""))
+                new com.google.gson.stream.JsonReader(new java.io.StringReader("\"*missing\""))
             );
         } catch (java.io.IOException exception) {
             throw new AssertionError(exception);
