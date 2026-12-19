@@ -1,8 +1,12 @@
 # Photonics — Minecraft 26.3 port
 
-**Status: partial configuration foundation; not a functional Photonics port.**
+**Status: configuration and light-catalog migration; not a functional Photonics port.**
 
-The project establishes the Minecraft 26.3 Fabric no-remap build baseline and now includes configuration startup loading, default-file creation, null-safe normalization, atomic save support, and a debounced client-side file watcher that dispatches reloads onto the Minecraft client thread. Named color/intensity/radius/falloff definitions and lazy *name references are now typed; block selector strings, priority overrides, and 26.3 block/tag/NBT predicate models are now ported; hierarchical group expansion and runtime registration are still pending. The recovered renderer, mixins, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising implementation are not active.
+The Minecraft 26.3 Fabric no-remap baseline now includes configuration startup loading, default-file creation, null-safe normalization, atomic saves, and a debounced client-side file watcher. Named color/intensity/radius/falloff definitions, block selectors, priority overrides, block/tag/NBT predicates, hierarchical light groups, inherited properties, light-list assembly, and provider/observer hooks have been migrated.
+
+The original Photonics 0.3.4 default light catalog has been restored as the starting configuration: 63 groups, 137 block selectors, 108 unique block identifiers, and 19 voxelized-block entries. A focused 26.3 registry test deserializes the resource and builds its light list. The catalog originated from the 1.21.11 build; the test is the compatibility gate for the target version, and the resource is not considered runtime-verified until CI passes.
+
+The renderer, debug overlay, Iris/Sodium hooks, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising are not active. No functional 26.3 release is claimed.
 
 ## Toolchain
 
@@ -27,13 +31,15 @@ Install JDK 25 and Gradle 9.8.2, then run:
 gradle clean build
 ```
 
-The CI workflow performs the same build and verifies the generated JAR metadata. This repository currently uses a Gradle installation in CI rather than a checked-in wrapper.
+The CI workflow performs the same build, runs the JUnit suite, and verifies the generated JAR metadata. This repository currently uses a Gradle installation in CI rather than a checked-in wrapper.
 
 ## Porting boundary
 
-The common entrypoint now loads the 26.3 configuration foundation. The client entrypoint now starts and stops the config watcher with the client lifecycle, but still does not activate rendering. The configuration schema currently preserves defines and lights as structured JSON to avoid data loss while the 1.21.11 variable and block-predicate semantics are migrated. The next work is to port typed light definitions and block-state predicates, then connect configuration reloads and providers to runtime light registration. Iris/Sodium hooks remain a later, separately validated phase.
+The common entrypoint loads configuration. The client entrypoint watches the config file, dispatches reloads to the Minecraft client thread, and closes the watcher during shutdown. The default light catalog is now connected to typed group expansion and LightList construction. Renderer integration remains a separate phase.
 
-See [PORT_26.3_SOURCE_AUDIT.md](PORT_26.3_SOURCE_AUDIT.md) for source-recovery findings and verified artifact details.
+Next: port the client debug overlay and renderer lifecycle, then migrate Iris and Sodium hooks against their exact 26.3 APIs. Shader compilation and runtime testing remain release gates.
+
+See [PORT_26.3_SOURCE_AUDIT.md](PORT_26.3_SOURCE_AUDIT.md) and [DEFAULT_LIGHT_CATALOG_MIGRATION.md](DEFAULT_LIGHT_CATALOG_MIGRATION.md) for migration evidence and limitations.
 
 ## Attribution and authorization
 
