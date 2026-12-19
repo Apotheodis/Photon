@@ -3,7 +3,6 @@ package at.redi2go.photonics.client.config.lights;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.attribute.EnvironmentAttributeReader;
@@ -59,9 +58,6 @@ final class BlockStateLevelReader implements LevelReader {
     @Override public FeatureFlagSet enabledFeatures() { return delegate.enabledFeatures(); }
     @Override public EnvironmentAttributeReader environmentAttributes() {
         return delegate.environmentAttributes();
-    }
-    @Override public float getShade(Direction direction, boolean shade) {
-        return delegate.getShade(direction, shade);
     }
     @Override public LevelLightEngine getLightEngine() { return delegate.getLightEngine(); }
     @Override public WorldBorder getWorldBorder() { return delegate.getWorldBorder(); }
