@@ -11,6 +11,14 @@
 - Typed LightDefines maps and configuration-owner binding on each successful reload.
 - Unit tests for named references, typed numeric values, RGB parsing, and missing references.
 
+## Added block predicate migration
+
+- Block selector JSON adapters, including named references and priority overrides.
+- Minecraft 26.3 BlockStateParser integration using named record accessors and HolderSet values.
+- Basic block, state-property, tag, and block-entity NBT predicate models.
+- Registry-backed block identifier serialization and deserialization.
+- Unit coverage for plain, prioritized, and variable block selectors.
+
 ## Remaining
 
 - Hierarchical LightGroup parsing and inheritance.
