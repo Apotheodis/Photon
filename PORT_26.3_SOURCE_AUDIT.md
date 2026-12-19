@@ -4,7 +4,7 @@
 **Intended target:** Minecraft 26.3 / Fabric  
 **Binary inspected:** `Photonics-0.3.4 (1).jar` from this repository's `main` branch  
 **Recovered source:** successful Actions run #5 from the source-recovery workflow  
-**Current main commit:** `11eaa26a8760ab6b4f3f81ee07799cc143b97560`  
+**Current main commit at audit update:** `d7edeaa55fa1affe0a5a9a3832c5a480b92f6a13`  
 **Related source reference:** [DissipateIn/Photonics-1.20.1](https://github.com/DissipateIn/Photonics-1.20.1)  
 **Original project credit:** [Redi2Go/PhotonicEngine](https://github.com/Redi2Go/PhotonicEngine)
 
@@ -89,7 +89,7 @@ The source reference's `Port_Authorization.txt` requires prominent Redi2Go credi
 
 ## Recovery workflow and artifact — verified status
 
-PR #1, [Add Photonics 26.3 source audit and recovery workflow](https://github.com/DissipateIn/Photonics-26.3/pull/1), and PR #2, [Reconcile Photonics source-recovery audit](https://github.com/DissipateIn/Photonics-26.3/pull/2), were **merged into `main`**. PR #3, [Establish Minecraft 26.3 no-remap build scaffold](https://github.com/DissipateIn/Photonics-26.3/pull/3), is also **merged**. Current `main` is `11eaa26a8760ab6b4f3f81ee07799cc143b97560`.
+PR #1, [Add Photonics 26.3 source audit and recovery workflow](https://github.com/DissipateIn/Photonics-26.3/pull/1), and PR #2, [Reconcile Photonics source-recovery audit](https://github.com/DissipateIn/Photonics-26.3/pull/2), were **merged into `main`**. PR #3, [Establish Minecraft 26.3 no-remap build scaffold](https://github.com/DissipateIn/Photonics-26.3/pull/3), is also **merged**. Current `main` is `d7edeaa55fa1affe0a5a9a3832c5a480b92f6a13` after PR #4 merged.
 
 The merged workflow uses Java 25 and Vineflower 1.12.0. Its corrected extraction copies only `.java` entries from the decompiler output into `src/main/java`, then restores original non-class runtime resources into `src/main/resources`. This prevents the earlier duplication of resources under the Java source directory.
 
@@ -104,6 +104,12 @@ The latest verified workflow run is [run #5](https://github.com/DissipateIn/Phot
 The earlier artifact/run recorded in the initial version of this audit was superseded by run #5 and must not be used as the current recovery result.
 
 **Validation boundary:** the scaffold's Java 25 / Gradle 9.8.2 build and generated `fabric.mod.json` metadata verification passed in [Actions run #1](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50468205872). The resulting scaffold JAR contains only the two temporary no-op entrypoints, metadata, and authorization notice. This proves the build toolchain and packaging path work; it does **not** compile or run the recovered Photonics renderer. No 26.3 client launch, Photonics shader compilation, or in-game rendering test has been completed. No functional 26.3 compatibility claim is made.
+
+## PR #4 validation and recovered-source migration reference
+
+PR #4, [Record scaffold validation and source migration inventory](https://github.com/DissipateIn/Photonics-26.3/pull/4), is **merged** into `main` at `d7edeaa55fa1affe0a5a9a3832c5a480b92f6a13`. Both the build-scaffold and clean source-recovery workflow checks passed for the PR before merge. Its audit inventory records 131 intermediary class identifiers (860 occurrences), 391 method references, 183 field references, and 39 unique mixin/accessor targets.
+
+The recovered clean inner ZIP has been inventoried and documented under [`migration-reference/`](https://github.com/DissipateIn/Photonics-26.3/tree/main/migration-reference). It contains 142 Java files, 88 shader files, and 27 `.vox` resources. Its SHA-256 is `a0deefd0ca8e3a105c30b8af3b220480652a1b92e1be829cc428c5f3ce94231a`; the outer Actions artifact remains run [#5](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50467211408), artifact ID `17301577042`, expiring 2027-01-02. This archive is a migration reference only and is not part of the active build source set.
 
 ## Next implementation order
 
