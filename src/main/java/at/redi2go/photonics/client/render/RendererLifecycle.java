@@ -102,14 +102,18 @@ public final class RendererLifecycle implements AutoCloseable {
         return generation;
     }
 
-    /** Registers a Photonics-owned resource for reverse-order cleanup. */
-    public <T extends AutoCloseable> T own(T resource) {
+    /** Verifies that a GPU allocation can safely be started on this thread. */
+    public void assertCanOwnResources() {
         assertRenderThread();
-        Objects.requireNonNull(resource, "resource");
         if (state != State.INITIALIZING && state != State.ACTIVE) {
             throw new IllegalStateException("Cannot own renderer resources while state is " + state);
         }
-        ownedResources.push(resource);
+    }
+
+    /** Registers a Photonics-owned resource for reverse-order cleanup. */
+    public <T extends AutoCloseable> T own(T resource) {
+        assertCanOwnResources();
+        ownedResources.push(Objects.requireNonNull(resource, "resource"));
         return resource;
     }
 

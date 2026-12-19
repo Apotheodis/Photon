@@ -77,6 +77,18 @@ backend, create GPU resources, attach to a pipeline, or activate rendering. No
 OpenGL/Vulkan capability adapter is implemented yet. The capability record is
 input supplied by a future verified adapter; it must not be populated by guesses.
 
+## Iris GPU resource allocation adapter
+
+The next source increment adds `IrisGpuResourceAllocator` in the client source set. It accepts the active Iris `RenderBackend` and the lifecycle controller, and allocates only Photonics-owned storage images and storage buffers through:
+- `RenderBackend.createImage(..., storage=true)`
+- `RenderBackend.createStorageBuffer(...)`
+
+The allocator validates names, dimensions, sizes, and initial-data bounds before allocating. It registers every successful allocation with the lifecycle controller, so teardown closes resources in reverse creation order. If a backend allocation fails, the current renderer generation is failed and already-owned resources are released. Iris-owned render targets, passes, samplers, and pipeline resources are not registered or closed by Photonics.
+
+Tests use backend-interface proxies to verify both resource types are registered and closed, invalid input does not poison the generation, and backend allocation failure tears down earlier allocations.
+
+**Important unresolved capability:** Iris' public backend interface exposes storage-image allocation and compute-pipeline creation, but this adapter does not yet verify per-format atomic storage-image support. The lifecycle's atomic-image capability must remain false until the OpenGL and Vulkan paths are independently probed against the actual integer image format and device limits. The adapter also does not create or dispatch compute pipelines yet.
+
 ## Current validation boundary
 
 Configuration parsing, registry-backed light catalog expansion, state-aware LightList lookup, and the debug-entry source compile are CI-verified. The debug accessor still needs a launched client. No Photonics renderer lifecycle, GPU resource allocation, Iris/Sodium rendering hook, voxel pass, shader compilation, ReSTIR GI, SVGF denoising, or in-game rendering behavior is currently verified.
