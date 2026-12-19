@@ -136,6 +136,30 @@ Pure unit tests cover the capability mapping for supported, non-atomic, and
 unsupported 3D image cases. The native GL/Vulkan queries still require a
 launched game with Iris and have not been exercised in-game.
 
+## Iris pipeline lifecycle hook
+
+A client-only `IrisRenderingPipelineMixin` now calls the Photonics lifecycle
+coordinator at:
+- `IrisRenderingPipeline.beginLevelRendering()` HEAD — probe the active Iris
+  backend once for the current pipeline, start a renderer generation, and arm
+  the lifecycle only when the required R32_UINT 3D storage-image and atomic
+  capabilities pass.
+- `IrisRenderingPipeline.destroy()` HEAD — close the Photonics generation and
+  release its resources before Iris tears down its pipeline-owned resources.
+- Fabric `CLIENT_STOPPING` — perform the same idempotent cleanup at client exit.
+
+The hook does not replace Iris-owned pipeline objects or render targets. If
+capability probing fails, Photonics remains disabled for that pipeline; the
+failure is logged once rather than retried every frame. A new pipeline creation
+allows a fresh probe.
+
+**Runtime boundary:** the mixin compiles and is registered in the client mixin
+configuration, but the injection points and callback thread have not yet been
+verified by launching Minecraft 26.3 with Iris 1.12.3. The lifecycle is armed
+only as a capability/ownership scaffold. No Photonics render pass, voxel
+collection, compute kernel, ReSTIR GI, temporal/spatial reuse, or SVGF dispatch
+is registered.
+
 ## Current validation boundary
 
 Configuration parsing, registry-backed light catalog expansion, state-aware LightList lookup, and the debug-entry source compile are CI-verified. The debug accessor still needs a launched client. No Photonics renderer lifecycle, GPU resource allocation, Iris/Sodium rendering hook, voxel pass, shader compilation, ReSTIR GI, SVGF denoising, or in-game rendering behavior is currently verified.
