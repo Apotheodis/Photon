@@ -1,5 +1,6 @@
 package at.redi2go.photonics.client.test;
 
+import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.PhotonicsClientDiagnostics;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -61,6 +62,13 @@ public final class PhotonicsClientGameTests implements FabricClientGameTest {
                         + updatesBefore + ", after=" + updatesAfter
                 );
             }
+
+            Photonics.info(
+                "Client GameTest passed: integrated-server block update reached the client and "
+                    + "LevelChunkBlockUpdateMixin ran ({} -> {}).",
+                updatesBefore,
+                updatesAfter
+            );
         }
     }
 
