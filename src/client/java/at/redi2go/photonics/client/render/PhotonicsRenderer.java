@@ -6,6 +6,7 @@ import at.redi2go.photonics.client.rendering.world.BlockRegistry;
 import at.redi2go.photonics.client.rendering.world.LightBinningSettings;
 import at.redi2go.photonics.client.rendering.world.LightRegistry;
 import at.redi2go.photonics.client.rendering.world.PBlock;
+import at.redi2go.photonics.client.rendering.world.WorldRegistry;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.backend.RenderBackend;
 
@@ -19,6 +20,7 @@ public final class PhotonicsRenderer {
     private static final int LIGHT_NODE_SIZE = 8;
     private static final int LIGHT_WORLD_SIZE = 512;
     private static final int BLOCK_TABLE_CAPACITY = 8192;
+    private static final int MAX_CHUNK_SECTIONS = 4096;
 
     private static final RendererLifecycle LIFECYCLE =
         new RendererLifecycle(RenderSystem::isOnRenderThread);
@@ -27,6 +29,7 @@ public final class PhotonicsRenderer {
     private static IrisGpuResourceAllocator allocator;
     private static LightRegistry lightRegistry;
     private static BlockRegistry blockRegistry;
+    private static WorldRegistry worldRegistry;
 
     private PhotonicsRenderer() {
     }
@@ -66,14 +69,22 @@ public final class PhotonicsRenderer {
                 false
             ));
             lightRegistry.setBlockRegistry(blockRegistry);
+            worldRegistry = LIFECYCLE.own(new WorldRegistry(
+                allocator,
+                blockRegistry,
+                lightRegistry,
+                MAX_CHUNK_SECTIONS
+            ));
 
             Photonics.info(
                 "Iris {} backend passed Photonics GPU capability checks; registry generation {} is initialized "
-                    + "(block table {}, max lights {}, spatial bins enabled). No Photonics render passes are active yet.",
+                    + "(block table {}, max lights {}, spatial bins enabled, chunk capacity {}). "
+                    + "No Photonics render passes are active yet.",
                 capabilities.backend(),
                 generation,
                 BLOCK_TABLE_CAPACITY,
-                MAX_LIGHTS
+                MAX_LIGHTS,
+                MAX_CHUNK_SECTIONS
             );
         } catch (RuntimeException | Error failure) {
             if (LIFECYCLE.state() == RendererLifecycle.State.INITIALIZING
@@ -87,6 +98,7 @@ public final class PhotonicsRenderer {
             allocator = null;
             lightRegistry = null;
             blockRegistry = null;
+            worldRegistry = null;
             Photonics.warn(
                 "Photonics registries remain disabled for this Iris pipeline: {}",
                 failure.getMessage()
@@ -105,6 +117,7 @@ public final class PhotonicsRenderer {
             allocator = null;
             lightRegistry = null;
             blockRegistry = null;
+            worldRegistry = null;
         }
     }
 
@@ -126,5 +139,9 @@ public final class PhotonicsRenderer {
 
     public static BlockRegistry blockRegistry() {
         return blockRegistry;
+    }
+
+    public static WorldRegistry worldRegistry() {
+        return worldRegistry;
     }
 }
