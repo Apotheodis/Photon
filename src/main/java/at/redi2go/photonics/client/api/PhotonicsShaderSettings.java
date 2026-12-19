@@ -31,19 +31,19 @@ public record PhotonicsShaderSettings(
     public static PhotonicsShaderSettings defaults() {
         return new PhotonicsShaderSettings(
             null,
-            PhotonicsProperties.DEFAULT_RENDER_SCALE,
-            PhotonicsProperties.DEFAULT_MAX_LIGHTS,
-            PhotonicsProperties.DEFAULT_ALPHA_MODE,
-            PhotonicsProperties.DEFAULT_ENCHANTMENT_GLINT_STRENGTH,
+            1.0F,
+            1000,
+            AlphaMode.NONE,
+            0.2F,
             null, null, null, null, null, null,
-            PhotonicsProperties.DEFAULT_LIGHTING_MODE,
-            PhotonicsProperties.DEFAULT_RESTIR_INITIAL_SAMPLES,
-            PhotonicsProperties.DEFAULT_RESTIR_SPATIAL_REUSE_SAMPLES,
-            PhotonicsProperties.DEFAULT_RESTIR_SPATIAL_REUSE_RADIUS,
-            PhotonicsProperties.DEFAULT_RESTIR_ACCUMULATION_FRAMES,
+            LightingMode.BASIC,
+            32,
+            5,
+            10.0F,
+            32,
             null, null,
-            PhotonicsProperties.DEFAULT_RESTIR_DENOISER_PASSES,
-            PhotonicsProperties.DEFAULT_MAX_SAMPLES
+            5,
+            20
         );
     }
 
