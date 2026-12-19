@@ -158,9 +158,9 @@ public final class CpuMemoryManager implements MemoryManager {
         reusable.add(region);
     }
 
-    public synchronized void setUploadBatchSize(int uploadBatchSize) {
+    public void setUploadBatchSize(int uploadBatchSize) {
         if (uploadBatchSize < 1) throw new IllegalArgumentException("Upload batch size must be positive");
-        this.uploadBatchSize = uploadBatchSize;
+        root.uploadBatchSize = uploadBatchSize;
     }
 
     public int pendingUploadCount() {
