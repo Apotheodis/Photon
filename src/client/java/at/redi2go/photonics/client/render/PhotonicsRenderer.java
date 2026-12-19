@@ -6,6 +6,7 @@ import at.redi2go.photonics.client.rendering.world.BlockRegistry;
 import at.redi2go.photonics.client.rendering.world.LightBinningSettings;
 import at.redi2go.photonics.client.rendering.world.LightRegistry;
 import at.redi2go.photonics.client.rendering.world.PBlock;
+import at.redi2go.photonics.client.rendering.world.PChunk;
 import at.redi2go.photonics.client.rendering.world.WorldRegistry;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.backend.RenderBackend;
@@ -47,6 +48,17 @@ public final class PhotonicsRenderer {
             LIFECYCLE.activate();
 
             RenderBackend backend = Iris.getRenderBackend();
+            long maxStorageBufferBytes = IrisBackendCapabilities.maxStorageBufferSize(LIFECYCLE);
+            int blockTableCapacity = StorageBufferCapacity.clamp(
+                BLOCK_TABLE_CAPACITY,
+                PBlock.BYTE_SIZE,
+                maxStorageBufferBytes
+            );
+            int chunkSectionCapacity = StorageBufferCapacity.clamp(
+                MAX_CHUNK_SECTIONS,
+                Math.multiplyExact(PChunk.VOXEL_COUNT, Integer.BYTES),
+                maxStorageBufferBytes
+            );
             allocator = new IrisGpuResourceAllocator(backend, LIFECYCLE);
 
             lightRegistry = LIFECYCLE.own(new LightRegistry(
@@ -61,7 +73,7 @@ public final class PhotonicsRenderer {
 
             IrisMemoryManager blockMemory = allocator.createMemoryManager(
                 "photonics:block_table",
-                Math.multiplyExact(BLOCK_TABLE_CAPACITY, PBlock.BYTE_SIZE)
+                Math.multiplyExact(blockTableCapacity, PBlock.BYTE_SIZE)
             );
             blockRegistry = LIFECYCLE.own(new BlockRegistry(
                 blockMemory.memory(),
@@ -73,18 +85,19 @@ public final class PhotonicsRenderer {
                 allocator,
                 blockRegistry,
                 lightRegistry,
-                MAX_CHUNK_SECTIONS
+                chunkSectionCapacity
             ));
 
             Photonics.info(
                 "Iris {} backend passed Photonics GPU capability checks; registry generation {} is initialized "
-                    + "(block table {}, max lights {}, spatial bins enabled, chunk capacity {}). "
-                    + "No Photonics render passes are active yet.",
+                    + "(block table {}, max lights {}, spatial bins enabled, chunk capacity {}, "
+                    + "max storage buffer {} bytes). No Photonics render passes are active yet.",
                 capabilities.backend(),
                 generation,
-                BLOCK_TABLE_CAPACITY,
+                blockTableCapacity,
                 MAX_LIGHTS,
-                MAX_CHUNK_SECTIONS
+                chunkSectionCapacity,
+                maxStorageBufferBytes
             );
         } catch (RuntimeException | Error failure) {
             if (LIFECYCLE.state() == RendererLifecycle.State.INITIALIZING
