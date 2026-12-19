@@ -3,7 +3,8 @@
 **Date:** 2026-12-19  
 **Intended target:** Minecraft 26.3 / Fabric  
 **Binary inspected:** `Photonics-0.3.4 (1).jar` from this repository's `main` branch  
-**Recovered source:** latest successful Actions artifact from PR #1  
+**Recovered source:** successful Actions run #5 from the source-recovery workflow  
+**Current main commit:** `b57fc9094bfb3722ce55418bc26ea96eefd6204f`  
 **Related source reference:** [DissipateIn/Photonics-1.20.1](https://github.com/DissipateIn/Photonics-1.20.1)  
 **Original project credit:** [Redi2Go/PhotonicEngine](https://github.com/Redi2Go/PhotonicEngine)
 
@@ -13,11 +14,13 @@
 
 This is a hard compatibility blocker, not a minor version-label issue. The 1.21.11 binary must not be treated as a working 26.3 port or used as proof that Photonics loads against Iris 1.12.3 / Sodium 0.9.4 on 26.3.
 
-The recovery workflow has now successfully decompiled the checked-in JAR and restored its resources. The recovered tree contains **142 Java files**, **140 runtime resource files**, and **88 shader files**. It is a useful implementation baseline for the 1.21.11 build, but it is not yet a 26.3 source tree.
+The source-recovery workflow has completed successfully and is merged into `main`. The latest clean artifact contains 142 Java files and the original runtime resources in a separate resources tree. It is a useful implementation baseline for understanding the 1.21.11 implementation, but it is not yet a 26.3 source tree.
 
 ## Repository and dependency inventory
 
-The 26.3 repository's `main` branch still contains the uploaded Photonics and dependency JARs, but no Gradle project, wrapper, Java source tree, or build workflow. The binary details are:
+The 26.3 repository's `main` branch contains the uploaded Photonics and dependency JARs, the authorization file, this audit, and a source-recovery workflow. It still has **no Gradle project, Gradle wrapper, Java source tree, or 26.3 compile/test workflow**. The recovery workflow decompiles and packages source; it does not compile Photonics for 26.3.
+
+The binary details are:
 
 - Photonics JAR: 676,524 bytes.
 - SHA-1: `47ea36a50b0033ee61916622ed318af53799920c`.
@@ -82,27 +85,31 @@ Its latest inspected CI build completed successfully for Forge 1.20.1 only. It e
 
 The source reference's `Port_Authorization.txt` requires prominent Redi2Go credit, a clear distinction as a port, a link to the original project, non-commercial distribution, and compliance with the author's retained IP rights and revocation terms. Preserve these requirements in the port documentation and releases.
 
-## Recovery workflow and artifact
+## Recovery workflow and artifact — verified status
 
-PR #1 added a Java 25 / Vineflower 1.12.0 GitHub Actions recovery workflow. The latest observed run for commit `39d713213e06ec6724b72e10636411a2dc783c` completed successfully:
+PR #1, [Add Photonics 26.3 source audit and recovery workflow](https://github.com/DissipateIn/Photonics-26.3/pull/1), was **merged into `main`**. The current `main` commit is `b57fc9094bfb3722ce55418bc26ea96eefd6204f`.
 
-- Run: [50465955999](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50465955999)
-- Artifact: `photonics-26.3-recovered-source`
-- Artifact size: 719,548 bytes (GitHub artifact archive; contains the recovered source ZIP).
-- Artifact SHA-256: `d87a8985881da068c50b15d102ef6a66989ca0579855771ef2e12ff0cf9cb112`.
-- Recovered inner ZIP: 842,252 bytes; 508 entries.
+The merged workflow uses Java 25 and Vineflower 1.12.0. Its corrected extraction copies only `.java` entries from the decompiler output into `src/main/java`, then restores original non-class runtime resources into `src/main/resources`. This prevents the earlier duplication of resources under the Java source directory.
 
-Inspection found that the initial workflow extracted all Vineflower output—including non-Java resources—into `src/main/java`, duplicating resources already restored to `src/main/resources`. The workflow is being corrected to extract only `.java` files from the decompiler output before restoring original resources.
+The latest verified workflow run is [run #5](https://github.com/DissipateIn/Photonics-26.3/actions/runs/50467211408), on source commit `42fef095221bb6302fea6e776ee39c3520f27f67`. It completed successfully and produced artifact `photonics-26.3-recovered-source`:
 
-The audit/recovery work is in [PR #1](https://github.com/DissipateIn/Photonics-26.3/pull/1). It remains open and has not been merged. No 26.3 Gradle build, successful compile, client launch, shader compile, or in-game rendering test has been completed.
+- GitHub artifact ID: `17301577042`.
+- Outer GitHub artifact size: 420,744 bytes.
+- SHA-256: `ef7bc1b28ff4da953738fb48557103317a8309e7a17c03dcf295a3ccc5178de4`.
+- Expiration: 2027-01-02.
+- The inner source ZIP was inspected: 340 entries, 142 Java files, and 167 resource entries including directory entries; Java and runtime resources are cleanly separated.
+
+The earlier artifact/run recorded in the initial version of this audit was superseded by run #5 and must not be used as the current recovery result.
+
+**Validation boundary:** successful source recovery verifies decompilation and packaging only. No 26.3 Gradle build, Java compilation, client launch, shader compilation, or in-game rendering test has been completed. No 26.3 compatibility claim is made.
 
 ## Next implementation order
 
-1. Correct and rerun source recovery so the source archive has clean Java/resource separation.
-2. Create a 26.3 build scaffold with the official no-remap Loom toolchain and exact dependencies.
-3. Use the recovered 1.21.11 source as the primary code reference; use the 1.20.1 repository only to resolve historical intent where decompilation is unclear.
-4. Migrate Minecraft APIs and mixins, then Iris and Sodium integrations.
-5. Compile and validate ReSTIR/voxel shader resources, including each supported patch family.
-6. Add automated compile checks and a client smoke-test checklist before publishing a 26.3 release.
+1. **Build baseline:** establish the official Fabric 26.3 no-remap Loom/Gradle project with Java 25 and pinned dependency versions. Keep recovery packaging separate from the actual build.
+2. **Source integration:** bring the recovered source/resources into the build layout and document decompiler limitations and required license notices.
+3. **Mapping/API migration:** eliminate intermediary identifiers and port Minecraft APIs/mixins to the 26.3 names and signatures.
+4. **Iris/Sodium port:** migrate and validate each integration point against Iris 1.12.3 and Sodium 0.9.4, prioritizing the fragile enum and render-pass mixins.
+5. **Shader validation:** compile Photonics core shaders and each supported patch family; preserve and test ReSTIR temporal/spatial reuse and denoising.
+6. **Runtime verification:** add a reproducible client smoke-test environment and test loading, reload, enable/disable, voxel passes, GI buffers, and renderer lifecycle.
+7. **Release gate:** publish only after build, shader, and client checks pass; preserve Redi2Go attribution and all authorization restrictions.
 
-No claim of a successful 26.3 build or runtime test is made by this audit.
