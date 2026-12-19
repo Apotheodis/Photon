@@ -77,9 +77,9 @@ public final class WorldRegistry implements AutoCloseable {
             int sectionY = minSection + sectionIndex;
             PChunkPos chunkPos = new PChunkPos(chunkX, sectionY, chunkZ);
             removeSection(chunkPos);
+            lightRegistry.onSectionUnload(chunkX, sectionY, chunkZ);
 
             if (section.hasOnlyAir()) {
-                lightRegistry.onSectionUnload(chunkX, sectionY, chunkZ);
                 continue;
             }
             if (chunks.size() >= maxChunks) {
