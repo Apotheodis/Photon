@@ -2,7 +2,7 @@
 
 **Status: partial configuration foundation; not a functional Photonics port.**
 
-The project establishes the Minecraft 26.3 Fabric no-remap build baseline and now includes the first configuration migration layer: startup loading, default-file creation, null-safe normalization, and atomic save support. Named color/intensity/radius/falloff definitions and lazy *name references are now typed; block selector strings, priority overrides, and 26.3 block/tag/NBT predicate models are now ported; hierarchical group expansion and runtime registration are still pending. The recovered renderer, mixins, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising implementation are not active.
+The project establishes the Minecraft 26.3 Fabric no-remap build baseline and now includes the first configuration migration layer: startup loading, default-file creation, null-safe normalization, and atomic save support. Named color/intensity/radius/falloff definitions and lazy *name references are now typed; typed hierarchical light groups, block selectors, priority overrides, block/tag/NBT predicates, provider registration, and light-list assembly are now ported. The original full default catalog, file watcher, and renderer integration remain pending. The recovered renderer, mixins, voxel passes, ReSTIR GI, temporal/spatial reuse, and denoising implementation are not active.
 
 ## Toolchain
 
