@@ -13,14 +13,16 @@ class MappingInventoryTests(unittest.TestCase):
             source.mkdir()
             (source / "Example.java").write_text(
                 "import net.minecraft.class_1; class Example { class_1 x; "
-                "void call(){ method_2(); field_3++; } }",
+                "void call(){ method_2(); method_3(); field_3++; } }",
                 encoding="utf-8",
             )
             tiny = root / "1.21.11.tiny"
             tiny.write_text(
                 "v1\tofficial\tintermediary\n"
                 "CLASS\ta\tnet/minecraft/class_1\n"
+                "CLASS\tcom/mojang/blaze3d/vertex/VertexFormat$a\tcom/mojang/blaze3d/vertex/VertexFormat$class_4\n"
                 "METHOD\ta\t()V\tx\tmethod_2\n"
+                "METHOD\ta\t(I)V\tx\tmethod_3\n"
                 "FIELD\ta\tI\ty\tfield_3\n",
                 encoding="utf-8",
             )
@@ -30,14 +32,18 @@ class MappingInventoryTests(unittest.TestCase):
                 "net.minecraft.Example -> a:\n"
                 "    # class metadata comment\n"
                 "    1:1:void run() -> x\n"
-                "    int count -> y\n",
+                "    2:2:void call(int) -> x\n"
+                "    int count -> y\n"
+                "com.mojang.blaze3d.vertex.VertexFormat$Element -> com.mojang.blaze3d.vertex.VertexFormat$a:\n",
                 encoding="utf-8",
             )
 
             _files, rows = build_rows(source, tiny, mojang)
             by_id = {row["identifier"]: row for row in rows}
             self.assertEqual(by_id["class_1"]["member_named"], "net.minecraft.Example")
+            self.assertEqual(by_id["class_4"]["member_named"], "com.mojang.blaze3d.vertex.VertexFormat$Element")
             self.assertEqual(by_id["method_2"]["member_named"], "run")
+            self.assertEqual(by_id["method_3"]["member_named"], "call")
             self.assertEqual(by_id["field_3"]["member_named"], "count")
             self.assertTrue(all(row["status"] == "mapped" for row in rows))
 
