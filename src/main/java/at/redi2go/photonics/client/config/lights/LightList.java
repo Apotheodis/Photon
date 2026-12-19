@@ -7,6 +7,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class LightList {
     private final ListMultimap<Block, BlockLightInfo> lights = ArrayListMultimap.create();
@@ -35,6 +36,19 @@ public final class LightList {
             if (light.emitsLight(position, level)) return light;
         }
         return null;
+    }
+
+    /**
+     * Evaluates a supplied state using a synthetic view over the caller's level.
+     * This preserves state-property and block-entity predicate semantics without
+     * requiring the queried state to exist in the live world.
+     */
+    public BlockLightInfo get(BlockState state, LevelReader context) {
+        return get(BlockPos.ZERO, new BlockStateLevelReader(context, state));
+    }
+
+    public BlockLightInfo getDefault(Block block, LevelReader context) {
+        return get(block.defaultBlockState(), context);
     }
 
     public boolean isTraced(Block block) {
