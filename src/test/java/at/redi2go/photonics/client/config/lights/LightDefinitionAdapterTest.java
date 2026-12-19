@@ -82,6 +82,20 @@ final class LightDefinitionAdapterTest {
     }
 
     @Test
+    void packagesTheOriginalPhotonicsLightCatalog() throws Exception {
+        try (java.io.InputStream input = getClass().getClassLoader()
+            .getResourceAsStream("assets/photonics/default_config.json")) {
+            assertNotNull(input, "default Photonics config resource must be packaged");
+            com.google.gson.JsonObject root = com.google.gson.JsonParser
+                .parseReader(new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8))
+                .getAsJsonObject();
+            assertTrue(root.getAsJsonObject("defines").getAsJsonObject("colors").size() >= 20);
+            assertTrue(root.getAsJsonObject("lights").size() >= 10);
+            assertTrue(root.getAsJsonArray("voxelized_blocks").size() >= 10);
+        }
+    }
+
+    @Test
     void rejectsUnknownNamedDefinitions() {
         LightDefines definitions = new LightDefines();
         Variable.Owner owner = new Variable.Owner() {
