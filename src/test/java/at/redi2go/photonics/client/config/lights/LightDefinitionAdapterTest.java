@@ -53,7 +53,7 @@ final class LightDefinitionAdapterTest {
 
     @Test
     void parsesAndFormatsRgbColors() throws Exception {
-        LightColor color = LightColor.Adapter.class.cast(new LightColor.Adapter())
+        LightColor color = new LightColor.Adapter()
             .read(new com.google.gson.stream.JsonReader(new java.io.StringReader("\"rgb(1, 0.5, 0)\"")));
         assertEquals("#ff7f00", color.toHex());
         assertEquals(0xFF7F00, color.toOpaque());
@@ -69,7 +69,15 @@ final class LightDefinitionAdapterTest {
             }
         };
         definitions.setOwner(owner);
-        assertThrows(IllegalArgumentException.class,
-            () -> new at.redi2go.photonics.client.config.lights.color.ColorVariable("missing").red());
+        LightColor unresolved;
+        try {
+            unresolved = new LightColor.Adapter().read(
+                new com.google.gson.stream.JsonReader(new java.io.StringReader("\\\"*missing\\\""))
+            );
+        } catch (java.io.IOException exception) {
+            throw new AssertionError(exception);
+        }
+        ((Variable<?>) unresolved).setOwner(owner);
+        assertThrows(IllegalArgumentException.class, unresolved::red);
     }
 }
