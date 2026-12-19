@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client.config.lights;
 
 import at.redi2go.photonics.client.config.Variable;
+import at.redi2go.photonics.client.config.lights.block.LightBlock;
 import at.redi2go.photonics.client.config.lights.color.LightColor;
 import at.redi2go.photonics.client.config.lights.falloff.LightFalloff;
 import at.redi2go.photonics.client.config.lights.intensity.LightIntensity;
