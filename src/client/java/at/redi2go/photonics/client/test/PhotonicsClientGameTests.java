@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -31,7 +32,7 @@ public final class PhotonicsClientGameTests implements FabricClientGameTest {
             BlockPos changedPosition = singleplayer.getServer().computeOnServer(server -> {
                 var player = server.getPlayerList().getPlayers().getFirst();
                 BlockPos position = player.blockPosition().above(2);
-                player.serverLevel().setBlock(
+                server.getLevel(Level.OVERWORLD).setBlock(
                     position,
                     Blocks.DIAMOND_BLOCK.defaultBlockState(),
                     3
