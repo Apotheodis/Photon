@@ -140,10 +140,10 @@ public final class PhotonicsClientRuntimeTest {
             return;
         }
 
-        if (renderWarmupTicks > 40) {
+        if (renderWarmupTicks > 20) {
             fail(
                 client,
-                "Iris pipeline did not activate PhotonicsRenderer within 40 rendered client ticks "
+                "Iris pipeline did not activate PhotonicsRenderer within 20 rendered client ticks "
                     + "(lifecycle state: " + state + ")"
             );
         }
