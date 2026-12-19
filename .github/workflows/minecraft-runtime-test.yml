@@ -137,7 +137,7 @@ jobs:
           java: "25"
           fabric-api: "none"
           xvfb: "false"
-          headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true -Dsodium.checks.issue2561=false"'
+          headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true -Dsodium.checks.issue2561=false -XX:-UseCompactObjectHeaders"'
           cache-mc: "github"
         env:
           DISPLAY: ":99"
@@ -166,6 +166,7 @@ jobs:
             run/logs/
             run/crash-reports/
             run/screenshots/
+            run/hs_err_pid*.log
             /tmp/photonics-xorg.log
             /tmp/photonics-xorg-startup.log
             /tmp/photonics-glxinfo.txt
