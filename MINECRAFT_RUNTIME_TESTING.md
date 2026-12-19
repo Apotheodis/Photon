@@ -41,9 +41,12 @@ configuration than Xvfb. HeadlessMC's LWJGL instrumentation makes Sodium's
 version detector report an empty installed version even though the loaded
 library path is LWJGL 3.4.3, the exact required version. The CI-only
 `-Dsodium.checks.issue2561=false` flag bypasses that false positive; it must
-not be copied into normal user launch arguments. This is still software
-rendering, not a physical GPU; Vulkan compatibility and performance remain
-separate release gates.
+not be copied into normal user launch arguments. The next attempt also disables
+Java 25 compact object headers because the first run progressed past Sodium's
+check but crashed in `Unsafe_PutFloat` during Sodium's memory intrinsics. That
+JVM workaround is experimental until the next client run confirms it. This is
+still software rendering, not a physical GPU; Vulkan compatibility and
+performance remain separate release gates.
 
 No shaderpack is loaded yet. Photonics still has no active voxel/GI render
 pass, so ReSTIR GI, temporal/spatial reservoir reuse, and SVGF cannot yet be
