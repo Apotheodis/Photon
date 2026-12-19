@@ -1,7 +1,7 @@
 # Typed configuration and light catalog — migration status
 
 **Target:** Minecraft 26.3 / Fabric  
-**Status:** source migration implemented; default catalog compatibility test pending CI.
+**Status:** configuration and light-data migration implemented; Java 25 / Gradle CI and registry-backed tests pass.
 
 ## Implemented and merged
 
@@ -12,26 +12,32 @@
 - Minecraft 26.3 block-state, tag, property, and block-entity NBT predicates.
 - Hierarchical `LightGroup` deserialization, inherited values, and nested overrides.
 - `BlockLightInfo` attenuation, luminance, and GPU vector packing data.
-- `LightList` construction and priority sorting.
+- `LightList` construction, priority sorting, and state-aware lookup.
+- `BlockStateLevelReader` to evaluate a supplied state without replacing the caller's world context.
 - Light-provider registration/removal and configuration observers.
 - Atomic configuration saves and a debounced file watcher; reload work is dispatched to the client thread and the watcher is stopped on client shutdown.
+- Restored Photonics 0.3.4 default catalog from the recovered 1.21.11 resource.
 
-## Default catalog restoration
+## Default catalog validation
 
-The full Photonics 0.3.4 default catalog from the recovered 1.21.11 JAR has been restored as the default resource. It contains 63 hierarchical groups, 137 block selectors, 108 unique block identifiers, and 19 voxelized-block entries. All named references in the catalog resolve against the migrated definitions.
+The catalog contains 63 hierarchical groups, 137 block selectors, 108 unique block identifiers, and 19 voxelized-block entries. The duplicate waxed copper-bulb selector in the original oxidized group was corrected in the port; the recovered source archive remains unchanged.
 
-One duplicated waxed copper-bulb selector in the source catalog was corrected from the weathered bulb identifier to the oxidized bulb identifier. The source archive remains unchanged; this is a port-side correction.
+The JUnit test initializes Minecraft's 26.3 registry metadata, deserializes the default resource through the migrated adapters, expands all groups, and builds a non-empty light list. It also verifies that a default torch resolves and an unlit default candle does not match the lit-candle predicate. The test passes in CI.
 
-A new JUnit compatibility test bootstraps the 26.3 block registry, deserializes the resource through the same adapters used by configuration loading, expands every group, and verifies a non-empty light list and broad block coverage. Passing this test validates registry names and block-state predicates at the test level; it does not prove in-game light rendering.
+This validates configuration parsing, registry references, block-state predicates, and data lookup at test level. It does not prove in-game light rendering.
 
-## Remaining
+## Remaining configuration work
 
-- Validate the default catalog test against the 26.3 registry in CI.
-- Add coverage for inheritance precedence, nested overrides, priority ordering, and invalid-config rollback.
+- Add more coverage for inheritance precedence, nested overrides, priority ordering, and invalid-config rollback.
 - Restore/compare the complete config schema and any optional Mod Menu settings from the source.
-- Port the client debug overlay and renderer lifecycle.
-- Migrate and validate Iris 1.12.3 and Sodium 0.9.4 hooks.
+- Verify file reload and watcher shutdown in a launched client.
+
+## Next renderer phases
+
+- Port renderer lifecycle and GPU-resource ownership.
+- Replace or isolate OpenGL-only memory/image wrappers for Iris 1.12.3's backend model.
+- Migrate Iris 1.12.3 and Sodium 0.9.4 hooks against exact 26.3 signatures.
 - Compile shader programs and verify ReSTIR GI, temporal/spatial reuse, and denoising.
 - Launch a 26.3 client and test config reload, shader-pack enable/disable, voxel passes, GI buffers, and renderer teardown.
 
-No functional 26.3 compatibility or rendering claim is made until the runtime and shader gates pass.
+No functional 26.3 rendering or release claim is made until the runtime and shader gates pass.
