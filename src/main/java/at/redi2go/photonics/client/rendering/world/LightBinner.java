@@ -77,19 +77,29 @@ public final class LightBinner {
         Arrays.fill(mapping, -1);
         Arrays.fill(newLightIndices, (short) -1);
         Map<Long, LightInstance> currentByPosition = new HashMap<>(Math.max(16, current.length * 2));
-        for (int i = 0; i < current.length; i++) {
-            current[i].setIndex(i);
-            currentByPosition.put(current[i].blockPositionKey(), current[i]);
+        for (LightInstance newLight : current) {
+            currentByPosition.put(newLight.blockPositionKey(), newLight);
         }
 
         Map<Long, LightInstance> previousByPosition = new HashMap<>(Math.max(16, previous.length * 2));
+        Map<Long, Integer> previousIndices = new HashMap<>(Math.max(16, previous.length * 2));
         for (LightInstance oldLight : previous) {
-            previousByPosition.put(oldLight.blockPositionKey(), oldLight);
-            LightInstance newLight = currentByPosition.get(oldLight.blockPositionKey());
+            long key = oldLight.blockPositionKey();
+            previousByPosition.put(key, oldLight);
+            previousIndices.put(key, oldLight.index());
+        }
+
+        for (int i = 0; i < current.length; i++) current[i].setIndex(i);
+
+        for (Map.Entry<Long, LightInstance> entry : previousByPosition.entrySet()) {
+            long key = entry.getKey();
+            LightInstance oldLight = entry.getValue();
+            LightInstance newLight = currentByPosition.get(key);
+            int oldIndex = previousIndices.get(key);
             if (newLight != null && oldLight.type() == newLight.type()
-                && oldLight.index() >= 0 && oldLight.index() < maxLights) {
-                mapping[oldLight.index()] = newLight.index();
-                newLightIndices[oldLight.index()] = (short) newLight.index();
+                && oldIndex >= 0 && oldIndex < maxLights) {
+                mapping[oldIndex] = newLight.index();
+                newLightIndices[oldIndex] = (short) newLight.index();
             } else {
                 float radius = oldLight.type().radiusInBlocks();
                 if (newLight != null) radius = Math.max(radius, newLight.type().radiusInBlocks());
