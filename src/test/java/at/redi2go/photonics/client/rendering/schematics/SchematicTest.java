@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 final class SchematicTest {
@@ -48,6 +49,20 @@ final class SchematicTest {
         schematic.optimizeThreaded().join();
 
         assertEquals(Schematic.OPTIMIZED, schematic.getState());
+    }
+
+    @Test
+    void resetIsRejectedWhileAsyncOptimizationIsInFlight() {
+        Schematic schematic = new Schematic(2, 2, 2);
+        schematic.initialize();
+        AtomicReference<Runnable> queued = new AtomicReference<>();
+        var future = schematic.optimizeAsync(queued::set);
+
+        assertThrows(IllegalStateException.class, schematic::reset);
+        queued.get().run();
+        future.join();
+        schematic.reset();
+        assertEquals(Schematic.UNINITIALIZED, schematic.getState());
     }
 
     @Test
