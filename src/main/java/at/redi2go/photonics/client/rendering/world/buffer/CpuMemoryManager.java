@@ -44,7 +44,7 @@ public final class CpuMemoryManager implements MemoryManager {
     }
 
     public CpuMemoryManager(int byteCapacity) {
-        this(byteCapacity, MemoryUploader.NO_OP);
+        this(byteCapacity, MemoryUploader.UNAVAILABLE);
     }
 
     private CpuMemoryManager(
