@@ -182,7 +182,7 @@ def transform_tree(source_dir: Path, mapping_csv: Path, output_dir: Path):
         target_path.write_text(transformed, encoding="utf-8")
         totals.update(counts)
 
-    report_path = output_dir.parent.parent / "REMAP_REPORT.md"
+    report_path = output_dir.parents[2] / "REMAP_REPORT.md"
     report = [
         "# Photonics 1.21.11 named-source candidate",
         "",
@@ -192,9 +192,9 @@ def transform_tree(source_dir: Path, mapping_csv: Path, output_dir: Path):
         f"- File-level unique class identifiers: {totals['class_tokens']}",
         f"- Unique method identifiers found: {totals['method_tokens']}",
         f"- Unique field identifiers found: {totals['field_tokens']}",
-        f"- Class identifier occurrences mapped: {totals['mapped_class_tokens']}",
-        f"- Method identifier occurrences mapped: {totals['mapped_method_tokens']}",
-        f"- Field identifier occurrences mapped: {totals['mapped_field_tokens']}",
+        f"- Class identifier file references mapped: {totals['mapped_class_tokens']}",
+        f"- Method identifier file references mapped: {totals['mapped_method_tokens']}",
+        f"- Field identifier file references mapped: {totals['mapped_field_tokens']}",
         "",
         "The mapping CSV remains the authoritative provenance for each identifier. Review every changed API and mixin selector before porting it to 26.3.",
         "",
