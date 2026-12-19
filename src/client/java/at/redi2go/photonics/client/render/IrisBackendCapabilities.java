@@ -1,13 +1,12 @@
 package at.redi2go.photonics.client.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import java.util.Objects;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.backend.RenderBackend;
 import net.irisshaders.iris.opengl.GlRenderBackend;
 import net.irisshaders.iris.vulkan.VulkanCommandBridge;
-import net.irisshaders.iris.vulkan.VulkanConst;
+import com.mojang.renderpearl.backend.vulkan.VulkanConst;
 import net.irisshaders.iris.vulkan.VulkanRenderBackend;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.opengl.GL30C;
