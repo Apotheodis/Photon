@@ -49,7 +49,7 @@ Photonics is an authorized port of work by Redi2Go. Preserve the original author
 ## Automated Minecraft client smoke test
 
 The repository now includes a GitHub Actions workflow that launches Minecraft
-26.3 with Fabric, Fabric API, and the built Photonics JAR using HeadlessMC and
-a virtual display. See [MINECRAFT_RUNTIME_TESTING.md](MINECRAFT_RUNTIME_TESTING.md)
-for coverage and limitations. This is a real client boot/world-load check, not
-yet an Iris/Sodium shader-rendering test.
+26.3 with Fabric, Fabric API, Iris 1.12.3, Sodium 0.9.4, and the built
+Photonics JAR using HeadlessMC and a virtual display. See [MINECRAFT_RUNTIME_TESTING.md](MINECRAFT_RUNTIME_TESTING.md)
+for coverage and limitations. This is a real client boot/world-load and Iris/Sodium bootstrap check, not yet
+a shaderpack-rendering test.
