@@ -53,6 +53,30 @@ The project pins the Fabric 26.3 build of Sodium 0.9.4. Its 26.3 release notes a
 - [Sodium 0.9.4 for Fabric 26.3](https://modrinth.com/mod/sodium/version/WpLMZKBh)
 - [Sodium 0.9.4 release notes](https://github.com/CaffeineMC/sodium/releases)
 
+## Lifecycle foundation implemented
+
+The first backend-neutral lifecycle controller is now in the active source tree at
+`src/main/java/at/redi2go/photonics/client/render/RendererLifecycle.java`.
+
+It provides:
+- Explicit inactive, initializing, active, disposing, and failed states.
+- A render-thread guard supplied by the future Iris/backend adapter.
+- A capability gate for storage buffers, storage images, atomic image operations,
+  compute dispatch, and memory barriers.
+- Reverse-order ownership and cleanup of Photonics-owned resources.
+- Generation IDs to invalidate stale asynchronous work after failure or teardown.
+- Idempotent cleanup, with continued disposal and aggregated failures when one
+  resource close operation throws.
+
+JUnit coverage verifies state transitions, thread enforcement, unsupported
+capabilities, generation invalidation, reverse-order cleanup, and cleanup failure
+handling.
+
+**This is a lifecycle primitive only.** It does not query Iris for the active
+backend, create GPU resources, attach to a pipeline, or activate rendering. No
+OpenGL/Vulkan capability adapter is implemented yet. The capability record is
+input supplied by a future verified adapter; it must not be populated by guesses.
+
 ## Current validation boundary
 
 Configuration parsing, registry-backed light catalog expansion, state-aware LightList lookup, and the debug-entry source compile are CI-verified. The debug accessor still needs a launched client. No Photonics renderer lifecycle, GPU resource allocation, Iris/Sodium rendering hook, voxel pass, shader compilation, ReSTIR GI, SVGF denoising, or in-game rendering behavior is currently verified.
