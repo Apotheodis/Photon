@@ -26,13 +26,11 @@ final class PChunkTest {
         block.allocate(memory);
 
         PChunk chunk = new PChunk();
-        assertTrue(chunk.isEmpty());
         chunk.allocate(memory);
         chunk.set(0, 0, 0, block, 10);
         chunk.set(1, 0, 0, block, -1);
 
         assertEquals(2, chunk.getBlockReferenceCount(block));
-        assertFalse(chunk.isEmpty());
         assertTrue(block.isUsed());
         assertTrue(chunk.update(memory));
 
@@ -51,8 +49,13 @@ final class PChunkTest {
         assertEquals(-1, packed.get(1));
 
         chunk.freeBlocks();
-        assertTrue(chunk.isEmpty());
         assertFalse(block.isUsed());
+        assertTrue(chunk.isDirty());
+        assertTrue(chunk.update(memory));
+        packed = chunk.getMemory().getBuffer().asIntBuffer();
+        for (int i = 0; i < PChunk.VOXEL_COUNT; i++) {
+            assertTrue(AirEntry.isAirEntry(packed.get(i)));
+        }
         chunk.free(memory);
         block.free(memory);
         memory.free(reservedSlot);
