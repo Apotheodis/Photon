@@ -111,6 +111,31 @@ ReSTIR, voxelization, or denoising kernels. Shader binding layouts, sampler
 ownership, dispatch dimensions, and barriers still require integration with
 actual Photonics shader programs.
 
+## OpenGL/Vulkan capability probe
+
+`IrisBackendCapabilities.probe(lifecycle)` now inspects Iris' initialized
+`RenderBackend` on the render thread and distinguishes its concrete
+`GlRenderBackend` and `VulkanRenderBackend` implementations.
+
+The minimum Photonics voxel/GI image format is currently probed as 3D
+`R32_UINT`:
+- **OpenGL:** queries `GL_INTERNALFORMAT_SUPPORTED`,
+  `GL_SHADER_IMAGE_STORE`, and `GL_SHADER_IMAGE_ATOMIC` for
+  `GL_TEXTURE_3D / GL_R32UI`.
+- **Vulkan:** queries optimal-tiling storage-image and storage-image-atomic
+  format feature bits, plus `vkGetPhysicalDeviceImageFormatProperties` for
+  a 3D image with storage, sampled, and transfer usages.
+
+Both paths report storage buffers, compute dispatch, and synchronization as
+available because the corresponding Iris backend implementation exposes those
+operations. Unknown or not-yet-initialized backends fail closed. The probe does
+not allocate a GPU image and is not a substitute for actual shader compilation
+or device runtime testing.
+
+Pure unit tests cover the capability mapping for supported, non-atomic, and
+unsupported 3D image cases. The native GL/Vulkan queries still require a
+launched game with Iris and have not been exercised in-game.
+
 ## Current validation boundary
 
 Configuration parsing, registry-backed light catalog expansion, state-aware LightList lookup, and the debug-entry source compile are CI-verified. The debug accessor still needs a launched client. No Photonics renderer lifecycle, GPU resource allocation, Iris/Sodium rendering hook, voxel pass, shader compilation, ReSTIR GI, SVGF denoising, or in-game rendering behavior is currently verified.
