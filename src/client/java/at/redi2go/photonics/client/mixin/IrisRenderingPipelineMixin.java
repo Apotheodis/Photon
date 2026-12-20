@@ -1,5 +1,6 @@
 package at.redi2go.photonics.client.mixin;
 
+import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.render.PhotonicsRenderer;
 import java.util.Set;
 import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
