@@ -53,6 +53,12 @@ final class PChunkTest {
         chunk.freeBlocks();
         assertTrue(chunk.isEmpty());
         assertFalse(block.isUsed());
+        assertTrue(chunk.isDirty());
+        assertTrue(chunk.update(memory));
+        packed = chunk.getMemory().getBuffer().asIntBuffer();
+        for (int i = 0; i < PChunk.VOXEL_COUNT; i++) {
+            assertTrue(AirEntry.isAirEntry(packed.get(i)));
+        }
         chunk.free(memory);
         block.free(memory);
         memory.free(reservedSlot);
