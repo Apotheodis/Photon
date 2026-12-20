@@ -14,8 +14,7 @@ import net.irisshaders.iris.backend.IrisImage;
 import net.irisshaders.iris.backend.RenderBackend;
 import net.irisshaders.iris.gl.texture.InternalTextureFormat;
 import net.irisshaders.iris.gl.texture.TextureType;
-import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
-import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
+import net.irisshaders.iris.samplers.PackSamplers;
 import net.irisshaders.iris.pipeline.programs.ComputeProgram;
 
 /**
@@ -120,11 +119,15 @@ public final class PhotonicsRenderer {
         } catch (RuntimeException | Error failure) {
             disablePipeline(failure);
         }
+
+        if (LIFECYCLE.state() == RendererLifecycle.State.ACTIVE) {
+            onFrameStart();
+        }
     }
 
     /**
-     * Called at the start of Iris' deferred stage, after pack resources have begun their frame.
-     * This deliberately performs one real imageStore dispatch, not just a capability query.
+     * Runs once during pipeline initialization using an isolated Iris PackSamplers instance.
+     * This makes the compute validation independent of whether a world reaches the deferred stage.
      */
     public static void onFrameStart() {
         if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE || computeProbeAttempted) {
@@ -136,10 +139,8 @@ public final class PhotonicsRenderer {
         ComputeProgram program = null;
         boolean programOwned = false;
         try {
-            WorldRenderingPipeline activePipeline = Iris.getPipelineManager().getPipelineNullable();
-            if (!(activePipeline instanceof IrisRenderingPipeline irisPipeline)) {
-                throw new IllegalStateException("The active Iris pipeline is not an IrisRenderingPipeline");
-            }
+            PackSamplers probeSamplers = LIFECYCLE.own(new PackSamplers());
+            probeSamplers.beginFrame();
 
             IrisImage probeImage = allocator.createStorageImage(
                 "photonics:compute_probe_image",
@@ -151,7 +152,7 @@ public final class PhotonicsRenderer {
             );
 
             program = new ComputeProgram(
-                irisPipeline.getPackSamplers(),
+                probeSamplers,
                 "photonics:compute_storage_image_probe",
                 COMPUTE_PROBE_SOURCE
             );
