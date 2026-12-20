@@ -44,6 +44,7 @@ public abstract class IrisRenderingPipelineMixin {
             1,
             1
         ));
+        Photonics.info("Registered Photonics 3D R32UI custom image before Iris composite renderer construction.");
     }
 
     @Inject(method = "beginLevelRendering()V", at = @At("HEAD"), remap = false)
