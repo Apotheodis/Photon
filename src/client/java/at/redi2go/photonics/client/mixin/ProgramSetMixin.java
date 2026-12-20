@@ -1,5 +1,6 @@
 package at.redi2go.photonics.client.mixin;
 
+import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.render.PhotonicsRenderer;
 import java.util.Arrays;
 import java.util.Objects;
@@ -71,5 +72,6 @@ public abstract class ProgramSetMixin {
         updated[0] = firstPass;
         cir.setReturnValue(updated);
         PhotonicsRenderer.markComputeProbeInjected();
+        Photonics.info("Injected Photonics BEGIN compute source into Iris ProgramSet ({} composite slots).", passCount);
     }
 }
