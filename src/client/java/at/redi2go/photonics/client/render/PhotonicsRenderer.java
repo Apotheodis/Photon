@@ -1,6 +1,7 @@
 package at.redi2go.photonics.client.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
 import com.mojang.renderpearl.api.GpuFormat;
 import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.rendering.world.BlockRegistry;
@@ -169,7 +170,7 @@ public final class PhotonicsRenderer {
                 LIFECYCLE.capabilities().backend()
             );
             CompletableFuture.runAsync(computeProgram::prepare).whenComplete((ignored, compileFailure) ->
-                RenderSystem.recordRenderCall(() -> {
+                Minecraft.getInstance().execute(() -> {
                     if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) {
                         return;
                     }
