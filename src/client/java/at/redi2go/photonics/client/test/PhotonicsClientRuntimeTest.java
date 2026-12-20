@@ -42,7 +42,14 @@ public final class PhotonicsClientRuntimeTest {
     }
 
     private static void tick(Minecraft client) {
-        if (FINISHED.get() || client.level == null || client.player == null) {
+        if (FINISHED.get()) {
+            return;
+        }
+        if (blockUpdateVerified) {
+            verifyIrisPipeline(client);
+            return;
+        }
+        if (client.level == null || client.player == null) {
             return;
         }
 
@@ -65,11 +72,6 @@ public final class PhotonicsClientRuntimeTest {
                 level.setBlock(position, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
             });
             Photonics.info("Runtime probe placed a server-side test block at {}.", position);
-            return;
-        }
-
-        if (blockUpdateVerified) {
-            verifyIrisPipeline(client);
             return;
         }
 
