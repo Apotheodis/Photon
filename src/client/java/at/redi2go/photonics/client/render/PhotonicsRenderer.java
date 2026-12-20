@@ -141,8 +141,7 @@ public final class PhotonicsRenderer {
         LIFECYCLE.assertRenderThreadAccess();
         computeProbePassed = true;
         Photonics.info(
-            "Photonics GPU compute probe passed on {}: Iris executed its native BEGIN composite compute shader "
-                + "and wrote to a 3D R32_UINT storage image.",
+            "Photonics GPU compute probe passed on {}: Iris executed its native BEGIN composite compute dispatch.",
             LIFECYCLE.capabilities().backend()
         );
     }
