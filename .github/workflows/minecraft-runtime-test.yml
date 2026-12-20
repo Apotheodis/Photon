@@ -76,49 +76,15 @@ jobs:
       - name: Install software OpenGL support
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils xserver-xorg-core xserver-xorg-video-dummy
+          sudo apt-get install --yes xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils
 
-      - name: Start Xorg dummy display and verify GLX
+      - name: Start Xvfb with Mesa GLX
         shell: bash
         run: |
           set -euo pipefail
-          sudo tee /tmp/photonics-xorg.conf >/dev/null <<'EOF'
-          Section "Device"
-              Identifier "DummyDevice"
-              Driver "dummy"
-              Option "UseEDID" "false"
-              VideoRam 512000
-          EndSection
-
-          Section "Monitor"
-              Identifier "DummyMonitor"
-              HorizSync 5.0 - 1000.0
-              VertRefresh 5.0 - 200.0
-              Option "ReducedBlanking"
-          EndSection
-
-          Section "Screen"
-              Identifier "DummyScreen"
-              Device "DummyDevice"
-              Monitor "DummyMonitor"
-              DefaultDepth 24
-              SubSection "Display"
-                  Viewport 0 0
-                  Depth 24
-                  Virtual 1280 720
-              EndSubSection
-          EndSection
-
-          Section "ServerLayout"
-              Identifier "DummyLayout"
-              Screen "DummyScreen"
-          EndSection
-          EOF
-
-          sudo Xorg :99 -noreset +extension GLX \
-            -config /tmp/photonics-xorg.conf \
-            -logfile /tmp/photonics-xorg.log >/tmp/photonics-xorg-startup.log 2>&1 &
-          echo $! > /tmp/photonics-xorg.pid
+          Xvfb :99 -screen 0 1280x720x24 +extension GLX +render -noreset -ac \
+            >/tmp/photonics-xvfb.log 2>&1 &
+          echo $! > /tmp/photonics-xvfb.pid
 
           ready=false
           for attempt in $(seq 1 30); do
@@ -129,15 +95,15 @@ jobs:
             sleep 1
           done
           if [ "$ready" != true ]; then
-            cat /tmp/photonics-xorg-startup.log
-            cat /tmp/photonics-xorg.log || true
+            cat /tmp/photonics-xvfb.log
             exit 1
           fi
 
           DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe glxinfo -B | tee /tmp/photonics-glxinfo.txt
           grep -qi "llvmpipe" /tmp/photonics-glxinfo.txt
+          grep -qi "OpenGL core profile version string" /tmp/photonics-glxinfo.txt
 
-      - name: Route the action's Xvfb wrapper to Xorg dummy display
+      - name: Route the action's Xvfb wrapper to the prepared GLX display
         shell: bash
         run: |
           sudo tee /usr/local/bin/xvfb-run >/dev/null <<'EOF'
@@ -152,8 +118,8 @@ jobs:
               *) break ;;
             esac
           done
-          export DISPLAY="${PHOTONICS_XORG_DISPLAY:-:99}"
-          echo "Using Xorg dummy display $DISPLAY instead of starting Xvfb."
+          export DISPLAY="\${PHOTONICS_XVFB_DISPLAY:-:99}"
+          echo "Using prepared Xvfb GLX display $DISPLAY."
           exec "$@"
           EOF
           sudo chmod +x /usr/local/bin/xvfb-run
