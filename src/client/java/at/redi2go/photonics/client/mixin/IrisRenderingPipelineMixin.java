@@ -85,6 +85,20 @@ public abstract class IrisRenderingPipelineMixin {
         PhotonicsRenderer.onPipelineBegin();
     }
 
+    @Inject(
+        method = "beginLevelRendering()V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/irisshaders/iris/pipeline/CompositeRenderer;renderAll()V",
+            ordinal = 0,
+            shift = At.Shift.AFTER
+        ),
+        remap = false
+    )
+    private void photonics$verifyBeginComputeDispatch(CallbackInfo ci) {
+        PhotonicsRenderer.onBeginCompositePassComplete();
+    }
+
     @Inject(method = "destroy()V", at = @At("HEAD"), remap = false)
     private void photonics$destroyPipeline(CallbackInfo ci) {
         PhotonicsRenderer.onPipelineDestroy();
