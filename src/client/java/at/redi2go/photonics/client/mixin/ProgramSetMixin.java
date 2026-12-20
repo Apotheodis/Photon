@@ -21,10 +21,8 @@ public abstract class ProgramSetMixin {
     private static final String PHOTONICS_PROBE_SOURCE = """
         #version 430
         layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
-        layout(r32ui) writeonly uniform uimage3D photonics_probe_image;
 
         void main() {
-            imageStore(photonics_probe_image, ivec3(0), uvec4(0x50484F54u, 0u, 0u, 0u));
         }
         """;
 
