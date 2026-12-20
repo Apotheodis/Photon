@@ -2,6 +2,7 @@ package at.redi2go.photonics.client.mixin;
 
 import at.redi2go.photonics.client.render.PhotonicsRenderer;
 import java.util.Arrays;
+import java.util.Objects;
 import net.irisshaders.iris.shaderpack.loading.ProgramArrayId;
 import net.irisshaders.iris.shaderpack.programs.ComputeSource;
 import net.irisshaders.iris.shaderpack.programs.ProgramSet;
@@ -53,7 +54,7 @@ public abstract class ProgramSetMixin {
                 : new ComputeSource[0];
         }
 
-        if (Arrays.stream(updated[0]).anyMatch(source -> "photonics_compute_probe".equals(source.getName()))) {
+        if (Arrays.stream(updated[0]).filter(Objects::nonNull).anyMatch(source -> "photonics_compute_probe".equals(source.getName()))) {
             return;
         }
 
