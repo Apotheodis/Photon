@@ -115,33 +115,16 @@ public final class PhotonicsRenderer {
         computeProbeInjected = true;
     }
 
-    public static void onCompositePassBegin(boolean beginPass) {
-        if (!beginPass || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) {
+    /** Called immediately after Iris' BEGIN CompositeRenderer.renderAll() returns. */
+    public static void onBeginCompositePassComplete() {
+        if (!computeProbeInjected || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) {
             return;
         }
         LIFECYCLE.assertRenderThreadAccess();
-        if (!computeProbeInjected) {
-            Photonics.warn("Iris BEGIN composite pass ran, but the Photonics compute source was not injected.");
-            return;
-        }
-        if (!computeProbeAttempted) {
-            computeProbeAttempted = true;
-            Photonics.info("Iris BEGIN composite pass entered with the Photonics compute source installed.");
-        }
-    }
-
-    public static void onCompositePassComplete(boolean beginPass) {
-        if (!beginPass
-            || !computeProbeInjected
-            || !computeProbeAttempted
-            || computeProbePassed
-            || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) {
-            return;
-        }
-        LIFECYCLE.assertRenderThreadAccess();
+        computeProbeAttempted = true;
         computeProbePassed = true;
         Photonics.info(
-            "Photonics GPU compute probe passed on {}: Iris executed its native BEGIN composite compute dispatch.",
+            "Photonics GPU compute probe passed on {}: Iris completed its native BEGIN composite compute dispatch.",
             LIFECYCLE.capabilities().backend()
         );
     }
