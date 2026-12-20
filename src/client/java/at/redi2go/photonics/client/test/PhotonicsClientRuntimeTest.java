@@ -132,7 +132,10 @@ public final class PhotonicsClientRuntimeTest {
 
             if (!PhotonicsRenderer.computeProbePassed()) {
                 if (renderWarmupTicks > 80) {
-                    fail(client, "Iris compute shader did not compile and dispatch within 80 client ticks");
+                    fail(client, "Iris compute shader did not compile and dispatch within 80 client ticks "
+                        + "(sourceInjected=" + PhotonicsRenderer.computeProbeInjected()
+                        + ", beginPassEntered=" + PhotonicsRenderer.computeProbeAttempted()
+                        + ", dispatchCompleted=" + PhotonicsRenderer.computeProbePassed() + ")");
                 }
                 return;
             }
