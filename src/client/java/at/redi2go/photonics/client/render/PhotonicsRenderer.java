@@ -15,6 +15,7 @@ import net.irisshaders.iris.backend.RenderBackend;
 import net.irisshaders.iris.gl.texture.InternalTextureFormat;
 import net.irisshaders.iris.gl.texture.TextureType;
 import net.irisshaders.iris.samplers.PackSamplers;
+import java.util.concurrent.CompletableFuture;
 import net.irisshaders.iris.pipeline.programs.ComputeProgram;
 
 /**
@@ -162,13 +163,32 @@ public final class PhotonicsRenderer {
             LIFECYCLE.own(program);
             programOwned = true;
 
-            program.prepare();
-            program.dispatch(1, 1);
-            computeProbePassed = true;
+            ComputeProgram computeProgram = program;
             Photonics.info(
-                "Photonics GPU compute probe passed on {}: Iris compiled and dispatched a compute shader "
-                    + "that wrote to a 3D R32_UINT storage image.",
+                "Photonics GPU compute probe compilation scheduled on {}.",
                 LIFECYCLE.capabilities().backend()
+            );
+            CompletableFuture.runAsync(computeProgram::prepare).whenComplete((ignored, compileFailure) ->
+                RenderSystem.recordRenderCall(() -> {
+                    if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) {
+                        return;
+                    }
+                    if (compileFailure != null) {
+                        disablePipeline(unwrapFailure(compileFailure));
+                        return;
+                    }
+                    try {
+                        computeProgram.dispatch(1, 1);
+                        computeProbePassed = true;
+                        Photonics.info(
+                            "Photonics GPU compute probe passed on {}: Iris compiled and dispatched a compute "
+                                + "shader that wrote to a 3D R32_UINT storage image.",
+                            LIFECYCLE.capabilities().backend()
+                        );
+                    } catch (RuntimeException | Error dispatchFailure) {
+                        disablePipeline(dispatchFailure);
+                    }
+                })
             );
         } catch (RuntimeException | Error failure) {
             if (program != null && !programOwned) {
@@ -180,6 +200,15 @@ public final class PhotonicsRenderer {
             }
             disablePipeline(failure);
         }
+    }
+
+    private static Throwable unwrapFailure(Throwable failure) {
+        Throwable current = failure;
+        while ((current instanceof java.util.concurrent.CompletionException
+            || current instanceof java.util.concurrent.ExecutionException) && current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     private static void disablePipeline(Throwable failure) {
