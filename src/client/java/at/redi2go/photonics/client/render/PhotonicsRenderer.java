@@ -15,6 +15,7 @@ import net.irisshaders.iris.backend.RenderBackend;
 import net.irisshaders.iris.gl.texture.InternalTextureFormat;
 import net.irisshaders.iris.gl.texture.TextureType;
 import net.irisshaders.iris.samplers.PackSamplers;
+import java.util.concurrent.CompletableFuture;
 import net.irisshaders.iris.pipeline.programs.ComputeProgram;
 
 /**
@@ -45,6 +46,7 @@ public final class PhotonicsRenderer {
     private static boolean computeProbeAttempted;
     private static boolean computeProbePassed;
     private static ComputeProgram computeProbeProgram;
+    private static CompletableFuture<Void> computeProbePreparation;
     private static IrisGpuResourceAllocator allocator;
     private static LightRegistry lightRegistry;
     private static BlockRegistry blockRegistry;
@@ -163,10 +165,10 @@ public final class PhotonicsRenderer {
             LIFECYCLE.own(program);
             programOwned = true;
 
-            program.prepare();
             computeProbeProgram = program;
+            computeProbePreparation = CompletableFuture.runAsync(program::prepare);
             Photonics.info(
-                "Photonics GPU compute probe prepared on {} and is ready for Iris composite dispatch.",
+                "Photonics GPU compute probe compilation scheduled on {}.",
                 LIFECYCLE.capabilities().backend()
             );
         } catch (RuntimeException | Error failure) {
@@ -188,11 +190,14 @@ public final class PhotonicsRenderer {
         if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE
             || !computeProbeAttempted
             || computeProbePassed
-            || computeProbeProgram == null) {
+            || computeProbeProgram == null
+            || computeProbePreparation == null
+            || !computeProbePreparation.isDone()) {
             return;
         }
         LIFECYCLE.assertRenderThreadAccess();
         try {
+            computeProbePreparation.join();
             computeProbeProgram.dispatch(1, 1);
             computeProbePassed = true;
             Photonics.info(
@@ -228,6 +233,7 @@ public final class PhotonicsRenderer {
         blockRegistry = null;
         worldRegistry = null;
         computeProbeProgram = null;
+        computeProbePreparation = null;
         Photonics.error("Photonics renderer initialization or GPU compute validation failed", failure);
     }
 
@@ -237,6 +243,7 @@ public final class PhotonicsRenderer {
         computeProbeAttempted = false;
         computeProbePassed = false;
         computeProbeProgram = null;
+        computeProbePreparation = null;
         try {
             LIFECYCLE.close();
         } catch (RuntimeException failure) {
