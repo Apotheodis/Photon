@@ -7,22 +7,12 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Binds Photonics resource lifetime and compute validation to Iris' world-pipeline stages. */
+/** Binds Photonics resource lifetime to Iris' world-pipeline lifecycle. */
 @Mixin(value = IrisRenderingPipeline.class, remap = false)
 public abstract class IrisRenderingPipelineMixin {
     @Inject(method = "beginLevelRendering()V", at = @At("HEAD"), remap = false)
     private void photonics$beginPipeline(CallbackInfo ci) {
         PhotonicsRenderer.onPipelineBegin();
-    }
-
-    @Inject(method = "renderShadows", at = @At("HEAD"), remap = false)
-    private void photonics$validateComputeBeforeWorldPass(CallbackInfo ci) {
-        PhotonicsRenderer.onFrameStart(((IrisRenderingPipeline) (Object) this).getPackSamplers());
-    }
-
-    @Inject(method = "beginTranslucents()V", at = @At("HEAD"), remap = false)
-    private void photonics$validateComputeBeforeDeferredPass(CallbackInfo ci) {
-        PhotonicsRenderer.onFrameStart(((IrisRenderingPipeline) (Object) this).getPackSamplers());
     }
 
     @Inject(method = "destroy()V", at = @At("HEAD"), remap = false)
