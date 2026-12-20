@@ -6,7 +6,6 @@
     "DebugScreenOverlayAccessor",
     "IrisRenderingPipelineMixin",
     "CompositeRendererMixin",
-    "ProgramSetMixin",
     "ShaderPropertiesMixin",
     "ShaderPackMixin",
     "LevelChunkBlockUpdateMixin",
