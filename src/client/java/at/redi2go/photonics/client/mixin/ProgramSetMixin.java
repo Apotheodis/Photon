@@ -7,6 +7,7 @@ import java.util.Objects;
 import net.irisshaders.iris.shaderpack.loading.ProgramArrayId;
 import net.irisshaders.iris.shaderpack.programs.ComputeSource;
 import net.irisshaders.iris.shaderpack.programs.ProgramSet;
+import net.irisshaders.iris.shaderpack.programs.ProgramSource;
 import net.irisshaders.iris.shaderpack.properties.ShaderProperties;
 import org.joml.Vector3i;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,6 +27,22 @@ public abstract class ProgramSetMixin {
             imageStore(photonics_probe_image, ivec3(0), uvec4(0x50484F54u, 0u, 0u, 0u));
         }
         """;
+
+    @Inject(
+        method = "getComposite(Lnet/irisshaders/iris/shaderpack/loading/ProgramArrayId;)[Lnet/irisshaders/iris/shaderpack/programs/ProgramSource;",
+        at = @At("RETURN"),
+        cancellable = true,
+        remap = false
+    )
+    private void photonics$addBeginComputeOnlySlot(
+        ProgramArrayId programArrayId,
+        CallbackInfoReturnable<ProgramSource[]> cir
+    ) {
+        if (programArrayId == ProgramArrayId.Begin && cir.getReturnValue().length == 0) {
+            cir.setReturnValue(new ProgramSource[] { null });
+            Photonics.info("Added a compute-only placeholder slot to Iris' empty BEGIN program array.");
+        }
+    }
 
     @Inject(
         method = "getCompute(Lnet/irisshaders/iris/shaderpack/loading/ProgramArrayId;)[[Lnet/irisshaders/iris/shaderpack/programs/ComputeSource;",
