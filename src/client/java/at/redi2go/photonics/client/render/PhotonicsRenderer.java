@@ -1,7 +1,6 @@
 package at.redi2go.photonics.client.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
 import com.mojang.renderpearl.api.GpuFormat;
 import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.rendering.world.BlockRegistry;
@@ -46,6 +45,8 @@ public final class PhotonicsRenderer {
     private static boolean pipelineAttempted;
     private static boolean computeProbeAttempted;
     private static boolean computeProbePassed;
+    private static ComputeProgram computeProbeProgram;
+    private static CompletableFuture<Void> computeProbePreparation;
     private static IrisGpuResourceAllocator allocator;
     private static LightRegistry lightRegistry;
     private static BlockRegistry blockRegistry;
@@ -164,33 +165,12 @@ public final class PhotonicsRenderer {
             LIFECYCLE.own(program);
             programOwned = true;
 
-            ComputeProgram computeProgram = program;
+            computeProbeProgram = program;
             Photonics.info(
                 "Photonics GPU compute probe compilation scheduled on {}.",
                 LIFECYCLE.capabilities().backend()
             );
-            CompletableFuture.runAsync(computeProgram::prepare).whenComplete((ignored, compileFailure) ->
-                Minecraft.getInstance().execute(() -> {
-                    if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) {
-                        return;
-                    }
-                    if (compileFailure != null) {
-                        disablePipeline(unwrapFailure(compileFailure));
-                        return;
-                    }
-                    try {
-                        computeProgram.dispatch(1, 1);
-                        computeProbePassed = true;
-                        Photonics.info(
-                            "Photonics GPU compute probe passed on {}: Iris compiled and dispatched a compute "
-                                + "shader that wrote to a 3D R32_UINT storage image.",
-                            LIFECYCLE.capabilities().backend()
-                        );
-                    } catch (RuntimeException | Error dispatchFailure) {
-                        disablePipeline(dispatchFailure);
-                    }
-                })
-            );
+            computeProbePreparation = CompletableFuture.runAsync(program::prepare);
         } catch (RuntimeException | Error failure) {
             if (program != null && !programOwned) {
                 try {
@@ -200,6 +180,36 @@ public final class PhotonicsRenderer {
                 }
             }
             disablePipeline(failure);
+        }
+    }
+
+    /**
+     * Dispatches only from CompositeRenderer.renderAll, where Iris has an active frame command context.
+     * The compile future is polled rather than joined until it has completed.
+     */
+    public static void dispatchComputeProbeIfReady() {
+        if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE
+            || !computeProbeAttempted
+            || computeProbePassed
+            || computeProbePreparation == null
+            || !computeProbePreparation.isDone()) {
+            return;
+        }
+        LIFECYCLE.assertRenderThreadAccess();
+        try {
+            computeProbePreparation.join();
+            if (computeProbeProgram == null) {
+                throw new IllegalStateException("Iris compute probe program was released before dispatch");
+            }
+            computeProbeProgram.dispatch(1, 1);
+            computeProbePassed = true;
+            Photonics.info(
+                "Photonics GPU compute probe passed on {}: Iris compiled and dispatched a compute "
+                    + "shader that wrote to a 3D R32_UINT storage image.",
+                LIFECYCLE.capabilities().backend()
+            );
+        } catch (RuntimeException | Error failure) {
+            disablePipeline(unwrapFailure(failure));
         }
     }
 
@@ -225,6 +235,8 @@ public final class PhotonicsRenderer {
         lightRegistry = null;
         blockRegistry = null;
         worldRegistry = null;
+        computeProbeProgram = null;
+        computeProbePreparation = null;
         Photonics.error("Photonics renderer initialization or GPU compute validation failed", failure);
     }
 
@@ -233,6 +245,8 @@ public final class PhotonicsRenderer {
         pipelineAttempted = false;
         computeProbeAttempted = false;
         computeProbePassed = false;
+        computeProbeProgram = null;
+        computeProbePreparation = null;
         try {
             LIFECYCLE.close();
         } catch (RuntimeException failure) {
