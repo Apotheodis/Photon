@@ -13,7 +13,7 @@ import net.irisshaders.iris.backend.RenderBackend;
 
 /**
  * Owns Photonics GPU resources for the lifetime of an Iris pipeline.
- * The first rendered frame validates a real Iris compute dispatch and storage-image write.
+ * The native Iris BEGIN composite pass validates compute dispatch and storage-image writes.
  */
 public final class PhotonicsRenderer {
     private static final int MAX_LIGHTS = 4096;
@@ -30,8 +30,6 @@ public final class PhotonicsRenderer {
     private static boolean computeProbeInjected;
     private static boolean computeProbeAttempted;
     private static boolean computeProbePassed;
-    private static ComputeProgram computeProbeProgram;
-    private static CompletableFuture<Void> computeProbePreparation;
     private static IrisGpuResourceAllocator allocator;
     private static LightRegistry lightRegistry;
     private static BlockRegistry blockRegistry;
