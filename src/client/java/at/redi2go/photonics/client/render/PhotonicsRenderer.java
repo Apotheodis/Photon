@@ -120,16 +120,12 @@ public final class PhotonicsRenderer {
             disablePipeline(failure);
         }
 
-        if (LIFECYCLE.state() == RendererLifecycle.State.ACTIVE) {
-            onFrameStart();
-        }
     }
 
     /**
-     * Runs once during pipeline initialization using an isolated Iris PackSamplers instance.
-     * This makes the compute validation independent of whether a world reaches the deferred stage.
+     * Runs once after Iris begins frame resources, before the deferred world pass.
      */
-    public static void onFrameStart() {
+    public static void onFrameStart(PackSamplers packSamplers) {
         if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE || computeProbeAttempted) {
             return;
         }
@@ -139,8 +135,9 @@ public final class PhotonicsRenderer {
         ComputeProgram program = null;
         boolean programOwned = false;
         try {
-            PackSamplers probeSamplers = LIFECYCLE.own(new PackSamplers());
-            probeSamplers.beginFrame();
+            if (packSamplers == null) {
+                throw new IllegalStateException("Iris did not provide frame pack resources for the compute probe");
+            }
 
             IrisImage probeImage = allocator.createStorageImage(
                 "photonics:compute_probe_image",
@@ -152,7 +149,7 @@ public final class PhotonicsRenderer {
             );
 
             program = new ComputeProgram(
-                probeSamplers,
+                packSamplers,
                 "photonics:compute_storage_image_probe",
                 COMPUTE_PROBE_SOURCE
             );
