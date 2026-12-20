@@ -177,7 +177,7 @@ jobs:
             echo "Photonics client runtime probe reported a failure."
             exit 1
           fi
-          grep -F "Client runtime test passed: integrated-server block update reached the client" "$log_file"
+          grep -F "Client runtime test passed: block update Mixin ran and Iris" "$log_file"
           mkdir -p run/diagnostics
           resolved_log="$(readlink -f "$log_file")"
           cp "$resolved_log" run/diagnostics/latest.log

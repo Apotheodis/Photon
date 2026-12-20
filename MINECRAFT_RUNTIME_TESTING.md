@@ -24,7 +24,9 @@ runtime helper has entered a single-player world. It then:
 3. Waits for the client to receive the block update.
 4. Verifies the client block state and that
    `LevelChunkBlockUpdateMixin` recorded the update.
-5. Logs an explicit pass marker and exits the client.
+5. Allows additional render ticks for Iris to begin its world pipeline.
+6. Requires `PhotonicsRenderer` to reach `ACTIVE` with its GPU allocator and
+   block/light/world registries initialized before logging a pass marker.
 
 The workflow requires that pass marker in `run/logs/latest.log`; a client
 launch that merely reaches the title screen or world without completing the
@@ -47,9 +49,11 @@ version and then crashed in `Unsafe_PutFloat`; neither Sodium's version-check
 bypass nor the Java compact-header workaround is used in the native-LWJGL run.
 Minecraft still rejects the OpenGL context with `Couldn't find matching GLX
 visual`, but Iris successfully falls back to Vulkan 1.4.318 on Mesa llvmpipe.
-The block-update probe passed with that Vulkan software backend. This is still
-software rendering, not a physical GPU; hardware OpenGL, physical Vulkan, and
-performance remain separate release gates.
+The block-update probe passed with that Vulkan software backend. The next
+runtime-test revision additionally requires the Iris pipeline hook to activate
+Photonics' renderer lifecycle and allocate its registries before the test can
+pass. This is still software rendering, not a physical GPU; hardware OpenGL,
+physical Vulkan, and performance remain separate release gates.
 
 No shaderpack is loaded yet. Photonics still has no active voxel/GI render
 pass, so ReSTIR GI, temporal/spatial reservoir reuse, and SVGF cannot yet be

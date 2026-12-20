@@ -2,6 +2,8 @@ package at.redi2go.photonics.client.test;
 
 import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.PhotonicsClientDiagnostics;
+import at.redi2go.photonics.client.render.PhotonicsRenderer;
+import at.redi2go.photonics.client.render.RendererLifecycle;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -24,6 +26,8 @@ public final class PhotonicsClientRuntimeTest {
     private static volatile BlockPos targetPosition;
     private static volatile long baselineMixinCalls;
     private static volatile int waitTicks;
+    private static volatile int renderWarmupTicks;
+    private static volatile boolean blockUpdateVerified;
 
     private PhotonicsClientRuntimeTest() {
     }
@@ -64,6 +68,11 @@ public final class PhotonicsClientRuntimeTest {
             return;
         }
 
+        if (blockUpdateVerified) {
+            verifyIrisPipeline(client);
+            return;
+        }
+
         waitTicks++;
         if (client.level.getBlockState(targetPosition).is(Blocks.DIAMOND_BLOCK)) {
             long mixinCalls = PhotonicsClientDiagnostics.blockUpdateMixinCalls();
@@ -75,14 +84,14 @@ public final class PhotonicsClientRuntimeTest {
                 return;
             }
 
-            if (!FINISHED.compareAndSet(false, true)) return;
+            blockUpdateVerified = true;
             Photonics.info(
-                "Client runtime test passed: integrated-server block update reached the client and "
-                    + "LevelChunkBlockUpdateMixin ran ({} -> {}).",
+                "Client runtime probe verified the integrated-server block update and "
+                    + "LevelChunkBlockUpdateMixin ({} -> {}). Waiting for Iris pipeline initialization.",
                 baselineMixinCalls,
                 mixinCalls
             );
-            client.stop();
+            verifyIrisPipeline(client);
             return;
         }
 
@@ -90,6 +99,52 @@ public final class PhotonicsClientRuntimeTest {
             fail(
                 client,
                 "Timed out waiting for the integrated-server block update at " + targetPosition
+            );
+        }
+    }
+
+
+    private static void verifyIrisPipeline(Minecraft client) {
+        renderWarmupTicks++;
+        RendererLifecycle lifecycle = PhotonicsRenderer.lifecycle();
+        RendererLifecycle.State state = lifecycle.state();
+
+        if (state == RendererLifecycle.State.FAILED) {
+            Throwable failure = lifecycle.failure();
+            fail(
+                client,
+                "Iris pipeline hook ran but Photonics renderer initialization failed: "
+                    + (failure == null ? "unknown failure" : failure.getMessage())
+            );
+            return;
+        }
+
+        if (state == RendererLifecycle.State.ACTIVE) {
+            if (PhotonicsRenderer.allocator() == null
+                || PhotonicsRenderer.blockRegistry() == null
+                || PhotonicsRenderer.lightRegistry() == null
+                || PhotonicsRenderer.worldRegistry() == null) {
+                fail(client, "Renderer lifecycle is ACTIVE but one or more registries are missing");
+                return;
+            }
+
+            RendererLifecycle.Capabilities capabilities = lifecycle.capabilities();
+            if (!FINISHED.compareAndSet(false, true)) return;
+            Photonics.info(
+                "Client runtime test passed: block update Mixin ran and Iris {} pipeline initialized "
+                    + "Photonics block/light/world registries (generation {}).",
+                capabilities == null ? "unknown" : capabilities.backend(),
+                lifecycle.generation()
+            );
+            client.stop();
+            return;
+        }
+
+        if (renderWarmupTicks > 20) {
+            fail(
+                client,
+                "Iris pipeline did not activate PhotonicsRenderer within 20 rendered client ticks "
+                    + "(lifecycle state: " + state + ")"
             );
         }
     }

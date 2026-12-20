@@ -16,6 +16,7 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.VK10;
 import org.lwjgl.vulkan.VkFormatProperties;
 import org.lwjgl.vulkan.VkImageFormatProperties;
+import org.lwjgl.vulkan.VkPhysicalDeviceProperties;
 
 /**
  * Probes Iris' active backend for the integer storage-image format used by
@@ -24,6 +25,27 @@ import org.lwjgl.vulkan.VkImageFormatProperties;
  */
 public final class IrisBackendCapabilities {
     private IrisBackendCapabilities() {
+    }
+
+    public static long maxStorageBufferSize(RendererLifecycle lifecycle) {
+        Objects.requireNonNull(lifecycle, "lifecycle").assertRenderThreadAccess();
+
+        RenderBackend backend = Iris.getRenderBackend();
+        if (backend instanceof GlRenderBackend) {
+            return GL43C.glGetInteger64(GL43C.GL_MAX_SHADER_STORAGE_BLOCK_SIZE);
+        }
+        if (backend instanceof VulkanRenderBackend) {
+            var device = VulkanCommandBridge.getDevice();
+            try (var stack = MemoryStack.stackPush()) {
+                var properties = VkPhysicalDeviceProperties.calloc(stack);
+                VK10.vkGetPhysicalDeviceProperties(
+                    device.vkDevice().getPhysicalDevice(),
+                    properties
+                );
+                return Integer.toUnsignedLong(properties.limits().maxStorageBufferRange());
+            }
+        }
+        return 0L;
     }
 
     public static RendererLifecycle.Capabilities probe(RendererLifecycle lifecycle) {
