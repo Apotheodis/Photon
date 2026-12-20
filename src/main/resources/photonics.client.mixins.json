@@ -5,7 +5,6 @@
   "client": [
     "DebugScreenOverlayAccessor",
     "IrisRenderingPipelineMixin",
-    "CompositeRendererMixin",
     "ShaderPropertiesMixin",
     "ShaderPackMixin",
     "LevelChunkBlockUpdateMixin",
