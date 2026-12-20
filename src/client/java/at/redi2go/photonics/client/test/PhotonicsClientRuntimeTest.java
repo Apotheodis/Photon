@@ -128,11 +128,19 @@ public final class PhotonicsClientRuntimeTest {
                 return;
             }
 
+            if (!PhotonicsRenderer.computeProbePassed()) {
+                if (PhotonicsRenderer.computeProbeAttempted()) {
+                    fail(client, "Iris compute probe was attempted but did not complete successfully");
+                }
+                return;
+            }
+
             RendererLifecycle.Capabilities capabilities = lifecycle.capabilities();
             if (!FINISHED.compareAndSet(false, true)) return;
             Photonics.info(
-                "Client runtime test passed: block update Mixin ran and Iris {} pipeline initialized "
-                    + "Photonics block/light/world registries (generation {}).",
+                "Client runtime test passed: block update Mixin ran, Iris {} pipeline initialized "
+                    + "Photonics block/light/world registries (generation {}), and the 3D R32_UINT "
+                    + "storage-image compute shader compiled and dispatched successfully.",
                 capabilities == null ? "unknown" : capabilities.backend(),
                 lifecycle.generation()
             );
