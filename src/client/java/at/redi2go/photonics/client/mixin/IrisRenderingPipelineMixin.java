@@ -27,16 +27,8 @@ public abstract class IrisRenderingPipelineMixin {
         }
         """;
 
-    @Inject(
-        method = "<init>(Lnet/irisshaders/iris/shaderpack/programs/ProgramSet;)V",
-        at = @At(
-            value = "INVOKE",
-            target = "Ljava/lang/Object;<init>()V",
-            shift = At.Shift.AFTER
-        ),
-        remap = false
-    )
-    private void photonics$injectNativeComputeProbe(ProgramSet programSet, CallbackInfo ci) {
+    @Inject(method = "<init>", at = @At("HEAD"), remap = false)
+    private static void photonics$injectNativeComputeProbe(ProgramSet programSet, CallbackInfo ci) {
         try {
             Field compositeField = ProgramSet.class.getDeclaredField("compositePrograms");
             Field computeField = ProgramSet.class.getDeclaredField("computePrograms");
