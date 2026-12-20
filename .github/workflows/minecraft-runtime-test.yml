@@ -40,10 +40,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p run/mods
+          # The headless client cache can retain mods from earlier workflow runs.
+          # Remove every previous Photonics jar so an old runtime probe cannot shadow this build.
+          find run/mods -maxdepth 1 -type f -iname '*photonics*.jar' -delete
           jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
           test -n "$jar_file"
           cp "$jar_file" run/mods/
-          echo "Staged $(basename "$jar_file")"
+          staged_jar="run/mods/$(basename "$jar_file")"
+          test -f "$staged_jar"
+          cmp "$jar_file" "$staged_jar"
+          staged_count="$(find run/mods -maxdepth 1 -type f -iname '*photonics*.jar' | wc -l)"
+          test "$staged_count" -eq 1
+          sha256sum "$staged_jar"
+          echo "Staged exactly one Photonics mod: $(basename "$staged_jar")"
 
       - name: Install Fabric API, Iris, and Sodium
         shell: bash
@@ -178,6 +187,7 @@ jobs:
             exit 1
           fi
           grep -F "Client runtime test passed: block update Mixin ran and Iris" "$log_file"
+          grep -F "3D R32_UINT storage-image compute shader compiled and dispatched successfully" "$log_file"
           mkdir -p run/diagnostics
           resolved_log="$(readlink -f "$log_file")"
           cp "$resolved_log" run/diagnostics/latest.log
