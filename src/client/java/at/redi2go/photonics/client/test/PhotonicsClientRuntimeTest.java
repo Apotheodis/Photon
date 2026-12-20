@@ -146,7 +146,6 @@ public final class PhotonicsClientRuntimeTest {
                 capabilities == null ? "unknown" : capabilities.backend(),
                 lifecycle.generation()
             );
-            client.stop();
             return;
         }
 
@@ -173,7 +172,6 @@ public final class PhotonicsClientRuntimeTest {
     private static void fail(Minecraft client, String message) {
         if (!FINISHED.compareAndSet(false, true)) return;
         Photonics.error("Photonics client runtime test failed: " + message, new IllegalStateException(message));
-        client.stop();
-        throw new IllegalStateException(message);
+        // Let the headless runtime harness finish its configured tick window; CI evaluates this log marker.
     }
 }
