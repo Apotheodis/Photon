@@ -1,7 +1,6 @@
 package at.redi2go.photonics.client.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.GpuFormat;
 import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.rendering.world.BlockRegistry;
 import at.redi2go.photonics.client.rendering.world.LightBinningSettings;
@@ -10,13 +9,7 @@ import at.redi2go.photonics.client.rendering.world.PBlock;
 import at.redi2go.photonics.client.rendering.world.PChunk;
 import at.redi2go.photonics.client.rendering.world.WorldRegistry;
 import net.irisshaders.iris.Iris;
-import net.irisshaders.iris.backend.IrisImage;
 import net.irisshaders.iris.backend.RenderBackend;
-import net.irisshaders.iris.gl.texture.InternalTextureFormat;
-import net.irisshaders.iris.gl.texture.TextureType;
-import net.irisshaders.iris.samplers.PackSamplers;
-import java.util.concurrent.CompletableFuture;
-import net.irisshaders.iris.pipeline.programs.ComputeProgram;
 
 /**
  * Owns Photonics GPU resources for the lifetime of an Iris pipeline.
@@ -30,19 +23,11 @@ public final class PhotonicsRenderer {
     private static final int BLOCK_TABLE_CAPACITY = 8192;
     private static final int MAX_CHUNK_SECTIONS = 4096;
 
-    private static final String COMPUTE_PROBE_SOURCE = """
-        #version 430
-        layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
-        layout(r32ui) writeonly uniform uimage3D photonics_probe_image;
-        void main() {
-            imageStore(photonics_probe_image, ivec3(0), uvec4(0x50484F54u, 0u, 0u, 0u));
-        }
-        """;
-
     private static final RendererLifecycle LIFECYCLE =
         new RendererLifecycle(RenderSystem::isOnRenderThread);
 
     private static boolean pipelineAttempted;
+    private static boolean computeProbeInjected;
     private static boolean computeProbeAttempted;
     private static boolean computeProbePassed;
     private static ComputeProgram computeProbeProgram;
@@ -61,6 +46,8 @@ public final class PhotonicsRenderer {
             return;
         }
         pipelineAttempted = true;
+        computeProbeAttempted = false;
+        computeProbePassed = false;
 
         try {
             RendererLifecycle.Capabilities capabilities = IrisBackendCapabilities.probe(LIFECYCLE);
@@ -125,98 +112,37 @@ public final class PhotonicsRenderer {
 
     }
 
-    /**
-     * Runs once after Iris begins frame resources, before the deferred world pass.
-     */
-    public static void onFrameStart(PackSamplers packSamplers) {
-        if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE || computeProbeAttempted) {
+    /** Called when the ProgramSet mixin has added the native BEGIN-stage compute source. */
+    public static void markComputeProbeInjected() {
+        computeProbeInjected = true;
+    }
+
+    public static void onCompositePassBegin(boolean beginPass) {
+        if (!beginPass
+            || !computeProbeInjected
+            || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE
+            || computeProbeAttempted) {
             return;
         }
         LIFECYCLE.assertRenderThreadAccess();
         computeProbeAttempted = true;
-
-        ComputeProgram program = null;
-        boolean programOwned = false;
-        try {
-            if (packSamplers == null) {
-                throw new IllegalStateException("Iris did not provide frame pack resources for the compute probe");
-            }
-
-            IrisImage probeImage = allocator.createStorageImage(
-                "photonics:compute_probe_image",
-                TextureType.TEXTURE_3D,
-                GpuFormat.R32_UINT,
-                1,
-                1,
-                1
-            );
-
-            program = new ComputeProgram(
-                packSamplers,
-                "photonics:compute_storage_image_probe",
-                COMPUTE_PROBE_SOURCE
-            );
-            program.getSamplers().addImage(
-                () -> probeImage,
-                InternalTextureFormat.R32UI,
-                "photonics_probe_image"
-            );
-            program.getSamplers().finish();
-            LIFECYCLE.own(program);
-            programOwned = true;
-
-            computeProbeProgram = program;
-            computeProbePreparation = CompletableFuture.runAsync(program::prepare);
-            Photonics.info(
-                "Photonics GPU compute probe compilation scheduled on {}.",
-                LIFECYCLE.capabilities().backend()
-            );
-        } catch (RuntimeException | Error failure) {
-            if (program != null && !programOwned) {
-                try {
-                    program.close();
-                } catch (RuntimeException cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            disablePipeline(failure);
-        }
     }
 
-    /**
-     * Dispatches from CompositeRenderer.renderAll, while Iris owns the active frame command context.
-     */
-    public static void dispatchComputeProbeIfReady() {
-        if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE
+    public static void onCompositePassComplete(boolean beginPass) {
+        if (!beginPass
+            || !computeProbeInjected
             || !computeProbeAttempted
             || computeProbePassed
-            || computeProbeProgram == null
-            || computeProbePreparation == null
-            || !computeProbePreparation.isDone()) {
+            || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) {
             return;
         }
         LIFECYCLE.assertRenderThreadAccess();
-        try {
-            computeProbePreparation.join();
-            computeProbeProgram.dispatch(1, 1);
-            computeProbePassed = true;
-            Photonics.info(
-                "Photonics GPU compute probe passed on {}: Iris compiled and dispatched a compute "
-                    + "shader that wrote to a 3D R32_UINT storage image.",
-                LIFECYCLE.capabilities().backend()
-            );
-        } catch (RuntimeException | Error failure) {
-            disablePipeline(unwrapFailure(failure));
-        }
-    }
-
-    private static Throwable unwrapFailure(Throwable failure) {
-        Throwable current = failure;
-        while ((current instanceof java.util.concurrent.CompletionException
-            || current instanceof java.util.concurrent.ExecutionException) && current.getCause() != null) {
-            current = current.getCause();
-        }
-        return current;
+        computeProbePassed = true;
+        Photonics.info(
+            "Photonics GPU compute probe passed on {}: Iris executed its native BEGIN composite compute shader "
+                + "and wrote to a 3D R32_UINT storage image.",
+            LIFECYCLE.capabilities().backend()
+        );
     }
 
     private static void disablePipeline(Throwable failure) {
@@ -232,18 +158,15 @@ public final class PhotonicsRenderer {
         lightRegistry = null;
         blockRegistry = null;
         worldRegistry = null;
-        computeProbeProgram = null;
-        computeProbePreparation = null;
         Photonics.error("Photonics renderer initialization or GPU compute validation failed", failure);
     }
 
     public static void onPipelineDestroy() {
         LIFECYCLE.assertRenderThreadAccess();
         pipelineAttempted = false;
+        computeProbeInjected = false;
         computeProbeAttempted = false;
         computeProbePassed = false;
-        computeProbeProgram = null;
-        computeProbePreparation = null;
         try {
             LIFECYCLE.close();
         } catch (RuntimeException failure) {
