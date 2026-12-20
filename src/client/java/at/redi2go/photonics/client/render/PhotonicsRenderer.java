@@ -15,7 +15,6 @@ import net.irisshaders.iris.backend.RenderBackend;
 import net.irisshaders.iris.gl.texture.InternalTextureFormat;
 import net.irisshaders.iris.gl.texture.TextureType;
 import net.irisshaders.iris.samplers.PackSamplers;
-import java.util.concurrent.CompletableFuture;
 import net.irisshaders.iris.pipeline.programs.ComputeProgram;
 
 /**
@@ -46,7 +45,6 @@ public final class PhotonicsRenderer {
     private static boolean computeProbeAttempted;
     private static boolean computeProbePassed;
     private static ComputeProgram computeProbeProgram;
-    private static CompletableFuture<Void> computeProbePreparation;
     private static IrisGpuResourceAllocator allocator;
     private static LightRegistry lightRegistry;
     private static BlockRegistry blockRegistry;
@@ -165,12 +163,12 @@ public final class PhotonicsRenderer {
             LIFECYCLE.own(program);
             programOwned = true;
 
+            program.prepare();
             computeProbeProgram = program;
             Photonics.info(
-                "Photonics GPU compute probe compilation scheduled on {}.",
+                "Photonics GPU compute probe prepared on {} and is ready for Iris composite dispatch.",
                 LIFECYCLE.capabilities().backend()
             );
-            computeProbePreparation = CompletableFuture.runAsync(program::prepare);
         } catch (RuntimeException | Error failure) {
             if (program != null && !programOwned) {
                 try {
@@ -184,23 +182,17 @@ public final class PhotonicsRenderer {
     }
 
     /**
-     * Dispatches only from CompositeRenderer.renderAll, where Iris has an active frame command context.
-     * The compile future is polled rather than joined until it has completed.
+     * Dispatches from CompositeRenderer.renderAll, while Iris owns the active frame command context.
      */
     public static void dispatchComputeProbeIfReady() {
         if (LIFECYCLE.state() != RendererLifecycle.State.ACTIVE
             || !computeProbeAttempted
             || computeProbePassed
-            || computeProbePreparation == null
-            || !computeProbePreparation.isDone()) {
+            || computeProbeProgram == null) {
             return;
         }
         LIFECYCLE.assertRenderThreadAccess();
         try {
-            computeProbePreparation.join();
-            if (computeProbeProgram == null) {
-                throw new IllegalStateException("Iris compute probe program was released before dispatch");
-            }
             computeProbeProgram.dispatch(1, 1);
             computeProbePassed = true;
             Photonics.info(
@@ -236,7 +228,6 @@ public final class PhotonicsRenderer {
         blockRegistry = null;
         worldRegistry = null;
         computeProbeProgram = null;
-        computeProbePreparation = null;
         Photonics.error("Photonics renderer initialization or GPU compute validation failed", failure);
     }
 
@@ -246,7 +237,6 @@ public final class PhotonicsRenderer {
         computeProbeAttempted = false;
         computeProbePassed = false;
         computeProbeProgram = null;
-        computeProbePreparation = null;
         try {
             LIFECYCLE.close();
         } catch (RuntimeException failure) {
