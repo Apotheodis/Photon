@@ -118,8 +118,20 @@ jobs:
               *) break ;;
             esac
           done
-          export DISPLAY="\${PHOTONICS_XVFB_DISPLAY:-:99}"
-          echo "Using prepared Xvfb GLX display $DISPLAY."
+          export DISPLAY="${PHOTONICS_XVFB_DISPLAY:-:99}"
+          if ! DISPLAY="$DISPLAY" xdpyinfo >/dev/null 2>&1; then
+            echo "Starting Xvfb on $DISPLAY inside the Minecraft runtime step."
+            Xvfb "$DISPLAY" -screen 0 1280x720x24 +extension GLX +render -noreset -ac \
+              >/tmp/photonics-xvfb-runtime.log 2>&1 &
+            ready=false
+            for attempt in $(seq 1 30); do
+              if DISPLAY="$DISPLAY" xdpyinfo >/dev/null 2>&1; then ready=true; break; fi
+              sleep 1
+            done
+            if [ "$ready" != true ]; then cat /tmp/photonics-xvfb-runtime.log; exit 1; fi
+          fi
+          DISPLAY="$DISPLAY" LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe glxinfo -B | tee /tmp/photonics-glxinfo-runtime.txt
+          echo "Using Xvfb GLX display $DISPLAY for Minecraft."
           exec "$@"
           EOF
           sudo chmod +x /usr/local/bin/xvfb-run
