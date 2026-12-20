@@ -116,14 +116,18 @@ public final class PhotonicsRenderer {
     }
 
     public static void onCompositePassBegin(boolean beginPass) {
-        if (!beginPass
-            || !computeProbeInjected
-            || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE
-            || computeProbeAttempted) {
+        if (!beginPass || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) {
             return;
         }
         LIFECYCLE.assertRenderThreadAccess();
-        computeProbeAttempted = true;
+        if (!computeProbeInjected) {
+            Photonics.warn("Iris BEGIN composite pass ran, but the Photonics compute source was not injected.");
+            return;
+        }
+        if (!computeProbeAttempted) {
+            computeProbeAttempted = true;
+            Photonics.info("Iris BEGIN composite pass entered with the Photonics compute source installed.");
+        }
     }
 
     public static void onCompositePassComplete(boolean beginPass) {
@@ -199,6 +203,10 @@ public final class PhotonicsRenderer {
 
     public static WorldRegistry worldRegistry() {
         return worldRegistry;
+    }
+
+    public static boolean computeProbeInjected() {
+        return computeProbeInjected;
     }
 
     public static boolean computeProbeAttempted() {
