@@ -74,9 +74,19 @@ jobs:
           done
 
       - name: Install software OpenGL support
+        shell: bash
         run: |
+          set -euo pipefail
+          # GitHub-hosted images may include Microsoft's package feed, which can
+          # intermittently return 403 and abort apt-get update even though none
+          # of the required Mesa/X11 packages come from that feed.
+          while IFS= read -r source_file; do
+            [ -n "$source_file" ] || continue
+            sudo mv "$source_file" "$source_file.disabled"
+            echo "Temporarily disabled unavailable third-party apt source: $source_file"
+          done < <(grep -rl "packages.microsoft.com" /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
           sudo apt-get update
-          sudo apt-get install --yes xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils libx11-6 libxext6 libxrandr2 libxcursor1 libxi6 libxinerama1 libxss1 libxtst6 libxkbcommon0 libwayland-client0 libwayland-cursor0 libwayland-egl1
+          sudo apt-get install --yes --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils libx11-6 libxext6 libxrandr2 libxcursor1 libxi6 libxinerama1 libxss1 libxtst6 libxkbcommon0 libwayland-client0 libwayland-cursor0 libwayland-egl1
 
       - name: Start Xvfb with Mesa GLX
         shell: bash
