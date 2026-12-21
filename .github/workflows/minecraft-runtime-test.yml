@@ -176,7 +176,7 @@ jobs:
             exit 1
           fi
           grep -F "Client runtime test passed: block update Mixin ran and Iris" "$log_file"
-          grep -F "native BEGIN compute shader compiled and dispatched successfully" "$log_file"
+          grep -F "native BEGIN compute probe compiled and dispatched successfully" "$log_file"
           mkdir -p run/diagnostics
           resolved_log="$(readlink -f "$log_file")"
           cp "$resolved_log" run/diagnostics/latest.log
