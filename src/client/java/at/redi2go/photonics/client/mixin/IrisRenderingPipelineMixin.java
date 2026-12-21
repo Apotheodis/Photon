@@ -16,7 +16,7 @@ public abstract class IrisRenderingPipelineMixin {
     }
 
     @Inject(
-        method = "beginLevelRendering()V",
+        method = "finalizeLevelRendering()V",
         at = @At(
             value = "INVOKE",
             target = "Lnet/irisshaders/iris/pipeline/CompositeRenderer;renderAll()V",
