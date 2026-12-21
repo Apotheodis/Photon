@@ -13,7 +13,7 @@ import net.irisshaders.iris.backend.RenderBackend;
 
 /**
  * Owns Photonics GPU resources for the lifetime of an Iris pipeline.
- * The native Iris BEGIN composite pass validates compute dispatch and storage-image writes.
+ * The native Iris BEGIN composite pass validates compute compilation and dispatch; storage-image writes are tested separately.
  */
 public final class PhotonicsRenderer {
     private static final int MAX_LIGHTS = 4096;
