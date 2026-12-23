@@ -238,7 +238,10 @@ jobs:
             elif grep -q "NoSuchElementException" "$log_file"; then
               reason="$(grep -A 25 'NoSuchElementException' "$log_file" | head -n 40 | tr '\n' ' ' | cut -c1-1800)"
             else
-              reason="$(grep -v 'ticks before testing' "$log_file" | tail -n 25 | tr '\n' ' ' | cut -c1-1500)"
+              reason="$(grep -E 'ERROR|Exception|ERROR\]|\bfatal\b' "$log_file" | tail -n 6 | tr '\n' ' ' | cut -c1-1200)"
+              if [ -z "$reason" ]; then
+                reason="$(grep -v 'ticks before testing' "$log_file" | tail -n 15 | tr '\n' ' ' | cut -c1-1200)"
+              fi
             fi
           fi
           if [ -z "$reason" ] || ! grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"; then
