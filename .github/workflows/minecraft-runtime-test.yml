@@ -283,7 +283,15 @@ jobs:
               echo "::error::Iris+pack crashed without Photonics (crash is not our code): $matches"
               exit 1
             fi
-            echo "control leg: clean Iris+pack run without Photonics"
+            # Without the Photonics jar there is no probe; the control only needs the
+            # world to be reached and the client to stay alive.
+            if grep -Eq 'Starting integrated minecraft server|Loaded 2 advancements' "$log_file"; then
+              echo "control leg: Iris+pack reached the world without Photonics (no crash)"
+              exit 0
+            fi
+            echo "::error::control leg never reached the world without Photonics"
+            tail -n 30 "$log_file"
+            exit 1
             echo "control leg: no crash with Iris+pack and no Photonics"
             exit 0
           fi
