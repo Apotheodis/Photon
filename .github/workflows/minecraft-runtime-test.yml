@@ -40,6 +40,10 @@ jobs:
             expect_engine: IRIS
             expect_pack: "iris"
             mods: "iris"
+          - name: iris-noshaders-vulkan
+            expect_engine: IRIS
+            expect_pack: "iris"
+            mods: "iris"
           - name: iris-nopack-vulkan
             expect_engine: IRIS
             expect_pack: ""
@@ -83,10 +87,10 @@ jobs:
               printf 'photonics.enabled=false\n' > run/shaderpacks/photonics-test/shaders/shaders.properties
               rm -f run/shaderpacks/photonics-test/shaders/block.properties
             fi
-            if [ "${{ matrix.name }}" = "iris-nolights-vulkan" ]; then
-              # Pack present but lights disabled: isolates the lights/block path.
-              printf 'photonics.enabled=false\n' > run/shaderpacks/photonics-test/shaders/shaders.properties
-              rm -f run/shaderpacks/photonics-test/shaders/block.properties
+            if [ "${{ matrix.name }}" = "iris-noshaders-vulkan" ]; then
+              # Pack config present, no shader programs: isolates shader compilation.
+              mv run/shaderpacks/photonics-test/shaders/final.fsh /tmp/final.fsh.off
+              mv run/shaderpacks/photonics-test/shaders/final.vsh /tmp/final.vsh.off
             fi
           fi
           echo "Staged $(basename "$jar_file") and ci/shaderpacks/photonics-test"
