@@ -50,6 +50,9 @@ jobs:
             expect_pack: ""
             mods: "iris"
     name: ${{ matrix.name }}
+    # One leg at a time: lavapipe is slow and parallel legs starve each other,
+    # which produced spurious failures in the vanilla leg.
+    max-parallel: 1
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
