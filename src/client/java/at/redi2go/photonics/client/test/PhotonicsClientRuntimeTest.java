@@ -182,6 +182,11 @@ public final class PhotonicsClientRuntimeTest {
             String packProblem = packProblem(client);
             if (selfTest.status() == VulkanVoxelSelfTest.Status.PASSED && packProblem == null) {
                 if (!FINISHED.compareAndSet(false, true)) return;
+                Photonics.info("Photonics probe result: PASS - engine {} backend {} pack {} GPU check {}",
+                    ShaderEngine.installed(),
+                    lifecycle.capabilities().backend(),
+                    ShaderPackBridge.engine() == null ? "none" : ShaderPackBridge.engine(),
+                    selfTest.detail());
                 Photonics.info(
                     "Client runtime test passed: engine {}, backend {}, pack {}, GPU voxel check {}.",
                     ShaderEngine.installed(),
@@ -262,6 +267,7 @@ public final class PhotonicsClientRuntimeTest {
 
     private static void fail(Minecraft client, String message) {
         if (!FINISHED.compareAndSet(false, true)) return;
+        Photonics.error("Photonics probe result: FAIL - " + message, new IllegalStateException(message));
         Photonics.error("Photonics client runtime test failed: " + message, new IllegalStateException(message));
         client.stop();
         throw new IllegalStateException(message);

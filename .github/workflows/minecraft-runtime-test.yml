@@ -256,6 +256,9 @@ jobs:
               reason="$(grep -vE 'ticks before testing|Screen not yet null' "$log_file" | tail -n 40 | tr '\n' ' ' | cut -c1-1800)"
             fi
           fi
+          if grep -Fq "Photonics probe result:" "$log_file"; then
+            reason="$(grep -F 'Photonics probe result:' "$log_file" | tail -n 1 | cut -c1-900)"
+          fi
           if [ -z "$reason" ] || ! grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"; then
             echo "::error::${{ matrix.name }} probe failure: ${reason}"
             exit 1
