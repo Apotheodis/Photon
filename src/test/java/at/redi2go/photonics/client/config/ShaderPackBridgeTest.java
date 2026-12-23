@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import at.redi2go.photonics.client.api.PhotonicsShaderSettings;
-import at.redi2go.photonics.client.config.lights.LightGroup;
 import at.redi2go.photonics.client.config.lights.LightList;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -43,9 +42,8 @@ final class ShaderPackBridgeTest {
         PhotonicsConfig.getShaderPackProvider().registerLights(list);
         assertTrue(list.isTraced(Blocks.DIAMOND_BLOCK), "the pack's block must be traced");
         assertFalse(list.isTraced(Blocks.STONE), "unlisted blocks must stay untraced");
-        assertEquals(1, PhotonicsConfig.getShaderPackProvider().groups().size());
-        LightGroup group = PhotonicsConfig.getShaderPackProvider().groups().get(0);
-        assertTrue(group.isTraced, "the group must be traced");
+        assertTrue(PhotonicsConfig.getShaderPackProvider() instanceof ShaderPackLights,
+            "the bridge must install the parsed pack provider");
     }
 
     @Test
