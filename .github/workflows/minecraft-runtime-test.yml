@@ -64,10 +64,12 @@ jobs:
           test -n "$jar_file"
           cp "$jar_file" run/mods/
           cp -r ci/shaderpacks/photonics-test/. run/mods/photonics-test/
-          # Vitrail reads packs from run/shaderpacks, Iris from mods/.
+          # Both engines read the pack directory; Vitrail also needs it selected.
+          mkdir -p run/shaderpacks
+          cp -r ci/shaderpacks/photonics-test/. run/shaderpacks/photonics-test/
           if [ "${{ matrix.mods }}" = "vitrail" ]; then
-            mkdir -p run/shaderpacks
-            cp -r ci/shaderpacks/photonics-test/. run/shaderpacks/photonics-test/
+            mkdir -p run/vitrail
+            echo "photonics-test" > run/vitrail/pack.txt
           fi
           echo "Staged $(basename "$jar_file") and ci/shaderpacks/photonics-test"
 
