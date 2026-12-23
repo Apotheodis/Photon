@@ -64,6 +64,11 @@ jobs:
           test -n "$jar_file"
           cp "$jar_file" run/mods/
           cp -r ci/shaderpacks/photonics-test/. run/mods/photonics-test/
+          # Vitrail reads packs from run/shaderpacks, Iris from mods/.
+          if [ "${{ matrix.mods }}" = "vitrail" ]; then
+            mkdir -p run/shaderpacks
+            cp -r ci/shaderpacks/photonics-test/. run/shaderpacks/photonics-test/
+          fi
           echo "Staged $(basename "$jar_file") and ci/shaderpacks/photonics-test"
 
       - name: Install Fabric API and the leg's shader engine
