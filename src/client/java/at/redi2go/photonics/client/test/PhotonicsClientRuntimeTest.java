@@ -49,7 +49,10 @@ public final class PhotonicsClientRuntimeTest {
     }
 
     private static void tick(Minecraft client) {
-        if (FINISHED.get()) return;
+        if (FINISHED.get()) {
+            if (renderWarmupTicks > 1200) System.exit(3);
+            return;
+        }
         if (client.level == null || client.player == null) {
             worldWaitTicks++;
             if (worldWaitTicks % 200 == 0) {
@@ -190,6 +193,7 @@ public final class PhotonicsClientRuntimeTest {
                     lifecycle.capabilities().backend(),
                     ShaderPackBridge.engine() == null ? "none" : ShaderPackBridge.engine(),
                     selfTest.detail());
+                System.exit(0);
                 Photonics.info(
                     "Client runtime test passed: engine {}, backend {}, pack {}, GPU voxel check {}.",
                     ShaderEngine.installed(),
@@ -271,6 +275,7 @@ public final class PhotonicsClientRuntimeTest {
     private static void fail(Minecraft client, String message) {
         if (!FINISHED.compareAndSet(false, true)) return;
         Photonics.error("Photonics probe result: FAIL - " + message, new IllegalStateException(message));
+        System.exit(1);
         Photonics.error("Photonics client runtime test failed: " + message, new IllegalStateException(message));
         client.stop();
         throw new IllegalStateException(message);
