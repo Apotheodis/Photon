@@ -116,8 +116,18 @@ jobs:
       - name: Install software graphics support
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils libflite1 libopenal1 libogg0 libvorbisjava \
+          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils \
             xserver-xorg-core xserver-xorg-video-dummy mesa-vulkan-drivers
+
+      - name: Install audio runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The headless client loads its text-to-speech and OpenAL libraries at
+          # startup; a missing .so is a fatal error, so fail loudly if absent.
+          sudo apt-get install -y libflite1 libopenal1
+          ls /usr/lib/x86_64-linux-gnu/libflite.so* /usr/lib/x86_64-linux-gnu/libopenal.so* \
+            || { echo "::error::audio runtime libraries missing"; exit 1; }
 
       - name: Start Xorg dummy display and verify GLX
         shell: bash
