@@ -52,7 +52,10 @@ public final class PhotonicsClientRuntimeTest {
         if (FINISHED.get()) return;
         if (client.level == null || client.player == null) {
             worldWaitTicks++;
-            if (worldWaitTicks > 600) {
+            if (worldWaitTicks % 200 == 0) {
+                Photonics.info("Waiting for world/player ({} ticks) - a cold shader compile can take a minute", worldWaitTicks);
+            }
+            if (worldWaitTicks > 3000) {
                 fail(client, "World/player never became available after " + worldWaitTicks + " ticks (still on a loading screen?)");
             }
             return;
