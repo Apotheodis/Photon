@@ -63,8 +63,7 @@ jobs:
           jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
           test -n "$jar_file"
           cp "$jar_file" run/mods/
-          cp -r ci/shaderpacks/photonics-test/. run/mods/photonics-test/
-          # Both engines read the pack directory; Vitrail also needs it selected.
+          # One copy only: a duplicate pack in two locations makes the engines load it twice.
           mkdir -p run/shaderpacks
           cp -r ci/shaderpacks/photonics-test/. run/shaderpacks/photonics-test/
           if [ "${{ matrix.mods }}" = "vitrail" ]; then
