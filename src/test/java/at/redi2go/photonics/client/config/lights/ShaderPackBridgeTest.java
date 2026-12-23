@@ -1,13 +1,16 @@
-package at.redi2go.photonics.client.config;
+package at.redi2go.photonics.client.config.lights;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import at.redi2go.photonics.client.api.PhotonicsShaderSettings;
-import at.redi2go.photonics.client.config.lights.LightList;
+import at.redi2go.photonics.client.config.PackBlockIds;
+import at.redi2go.photonics.client.config.ShaderPackBridge;
+import at.redi2go.photonics.client.config.ShaderPackLights;
+import at.redi2go.photonics.client.config.PhotonicsConfig;
+import at.redi2go.photonics.client.config.lights.LightGroup;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,19 +18,15 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.BeforeAll;
-import net.minecraft.server.Bootstrap;
-import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Bridge wiring only: no Minecraft bootstrap. Registry and light behaviour is
+ * covered by ShaderPackLightsPackTest, which bootstraps and runs the real path.
+ */
 final class ShaderPackBridgeTest {
     private static final Path PACK = Path.of("ci", "shaderpacks", "photonics-test", "shaders");
-
-    @BeforeAll
-    static void bootstrapMinecraft() {
-        Bootstrap.bootStrap();
-    }
 
     @AfterEach
     void reset() {
@@ -35,27 +34,26 @@ final class ShaderPackBridgeTest {
     }
 
     @Test
-    void loadsThePackThroughTheEngineAgnosticBridge() throws IOException {
+    void loadsThePackAndInstallsItsProvider() throws IOException {
         String contents = Files.readString(PACK.resolve("shaders.properties"), StandardCharsets.UTF_8);
-        PhotonicsShaderSettings settings = PhotonicsShaderSettings.parse("photonics.maxLights=1234", warning -> { });
+        PhotonicsShaderSettings settings = PhotonicsShaderSettings.parse(
+            "photonics.maxLights=1234", warning -> { });
 
         ShaderPackBridge.load("Iris", contents, settings, ids(10100, "minecraft:diamond_block"));
 
         assertEquals("Iris", ShaderPackBridge.engine());
         assertEquals(1234, ShaderPackBridge.settings().maxLights());
         assertNotNull(PhotonicsConfig.getShaderPackProvider());
-
-        LightList list = new LightList();
-        PhotonicsConfig.getShaderPackProvider().registerLights(list);
-        assertTrue(list.isTraced(Blocks.DIAMOND_BLOCK), "the pack's block must be traced");
-        assertFalse(list.isTraced(Blocks.STONE), "unlisted blocks must stay untraced");
-        assertTrue(PhotonicsConfig.getShaderPackProvider() instanceof ShaderPackLights,
-            "the bridge must install the parsed pack provider");
+        assertTrue(PhotonicsConfig.getShaderPackProvider() instanceof ShaderPackLights);
+        List<LightGroup> groups = ((ShaderPackLights) PhotonicsConfig.getShaderPackProvider()).groups();
+        assertEquals(1, groups.size(), "the pack declares one light group");
+        assertEquals(1, groups.get(0).blocks.size(), "the group must resolve its block");
     }
 
     @Test
-    void clearRemovesTheProviderAndRestoresDefaults() {
-        ShaderPackBridge.load("Vitrail", "photonics.enabled=true",
+    void clearRemovesTheProviderAndRestoresDefaults() throws IOException {
+        String contents = Files.readString(PACK.resolve("shaders.properties"), StandardCharsets.UTF_8);
+        ShaderPackBridge.load("Vitrail", contents,
             PhotonicsShaderSettings.parse("photonics.maxLights=7", warning -> { }),
             ids(1, "minecraft:stone"));
 
