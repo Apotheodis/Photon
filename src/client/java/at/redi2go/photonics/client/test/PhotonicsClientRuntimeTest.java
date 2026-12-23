@@ -118,7 +118,7 @@ public final class PhotonicsClientRuntimeTest {
 
     private static void verifyRenderer(Minecraft client) {
         renderWarmupTicks++;
-        if (renderWarmupTicks % 100 == 0) {
+        if (renderWarmupTicks % 50 == 0) {
             VulkanVoxelSelfTest selfTest = PhotonicsRenderer.selfTest();
             Photonics.info(
                 "Probe status: ticks={}, lifecycle={}, selfTest={}, packEngine={}, maxLights={}",
