@@ -232,12 +232,12 @@ jobs:
             echo "::error::No client log at $log_file; the client never started"
           fi
           reason=""
-          if [ ! -f "$log_file" ]; then
-            reason="no client log at $log_file; the client never started"
-          elif grep -Fq "Photonics client runtime test failed:" "$log_file"; then
-            reason="$(grep -E 'self-test|Timed out|Photonics|ERROR|Exception' "$log_file" | tail -n 4 | tr '\n' ' ' | cut -c1-900)"
-          else
-            reason="$(grep -E 'self-test|Timed out|ERROR|Exception|at redi2go|at at.redi2go' "$log_file" | tail -n 6 | tr '\n' ' ' | cut -c1-1500)"
+          if [ -f "$log_file" ]; then
+            if grep -Fq "Photonics client runtime test failed:" "$log_file"; then
+              reason="$(grep -F 'Photonics client runtime test failed:' "$log_file" | tail -n 1 | cut -c1-800)"
+            else
+              reason="$(tail -n 40 "$log_file" | tr '\n' ' ' | cut -c1-1500)"
+            fi
           fi
           if [ -z "$reason" ] || ! grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"; then
             echo "::error::${{ matrix.name }} probe failure: ${reason}"
