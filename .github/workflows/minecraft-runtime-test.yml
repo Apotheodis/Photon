@@ -75,21 +75,18 @@ jobs:
             --output run/mods/fabric-api-0.170.0+26.3.jar
 
           download_version() {
-            local id="$1" filename="$2"
-            local url
+            local id="$1" filename="$2" url
             url="$(curl --fail --silent --show-error --location --retry 3 \
               "https://api.modrinth.com/v2/version/${id}" | \
               python3 -c 'import json,sys; data=json.load(sys.stdin); print(next(item["url"] for item in data["files"] if item.get("primary")))')"
             curl --fail --location --retry 3 "$url" --output "run/mods/$filename"
-            if ! jar tf "run/mods/$filename" | grep -q 'fabric.mod.json'; then
-              echo "::error::$filename is not a usable mod jar (no fabric.mod.json)"
-              exit 1
-            fi
+            python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).read('fabric.mod.json')" "run/mods/$filename" \
+              || { echo "::error::$filename is not a mod jar"; exit 1; }
             echo "Installed $filename"
           }
 
-          # Each leg installs exactly one engine: Iris and Vitrail both pin Sodium
-          # 0.9.x with overlapping-but-not-identical ranges, so both together fail.
+          # One engine per leg: Iris and Vitrail both pin Sodium 0.9.x with
+          # overlapping ranges, so installing both makes the loader fail.
           case "${{ matrix.mods }}" in
             iris)
               download_version fvZhQOqk iris-1.12.3+26.3.jar
@@ -107,8 +104,10 @@ jobs:
               exit 1
               ;;
           esac
-          for mod in run/mods/fabric-api-*.jar $([ "${{ matrix.mods }}" != "none" ] && echo run/mods/*1.12.3+26.3.jar run/mods/*0.13.0-beta*.jar); do
-            jar tf "$mod" | grep -q 'fabric.mod.json'
+
+          for mod in run/mods/*.jar; do
+            python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).read('fabric.mod.json')" "$mod" \
+              || { echo "::error::$mod is not a usable mod jar"; exit 1; }
             echo "Verified mod metadata: $mod"
           done
 
@@ -269,7 +268,7 @@ jobs:
           elif grep -Fq "Photonics client runtime test failed:" "$log_file"; then
             reason="$(grep -E 'self-test|Timed out|Photonics|ERROR|Exception' "$log_file" | tail -n 4 | tr '\n' ' ' | cut -c1-900)"
           else
-            reason="$(grep -E 'self-test|Timed out|ERROR|Exception|WARN' "$log_file" | tail -n 4 | tr '\n' ' ' | cut -c1-900)"
+            reason="$(grep -E 'self-test|Timed out|ERROR|Exception|at redi2go|at at.redi2go' "$log_file" | tail -n 6 | tr '\n' ' ' | cut -c1-1200)"
           fi
           if [ -z "$reason" ] || ! grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"; then
             echo "::error::${{ matrix.name }} probe failure: ${reason}"

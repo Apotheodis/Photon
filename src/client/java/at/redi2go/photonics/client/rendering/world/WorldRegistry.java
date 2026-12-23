@@ -86,7 +86,12 @@ public final class WorldRegistry implements AutoCloseable {
     public static void installEventForwarding(Supplier<WorldRegistry> current) {
         ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
             WorldRegistry registry = current.get();
-            if (registry != null) registry.onChunkLoad(level, chunk);
+            if (registry == null) return;
+            try {
+                registry.onChunkLoad(level, chunk);
+            } catch (RuntimeException exception) {
+                Photonics.warn("Skipping a chunk after a load event", exception);
+            }
         });
         ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
             WorldRegistry registry = current.get();
@@ -297,7 +302,7 @@ public final class WorldRegistry implements AutoCloseable {
      */
     private void queueLoadedChunks(Minecraft client) {
         backlog.clear();
-        int radius = client.options.getEffectiveRenderDistance() + 1;
+        int radius = Math.min(4, client.options.getEffectiveRenderDistance());
         int centerX = Math.floorDiv(client.player.getBlockX(), 16);
         int centerZ = Math.floorDiv(client.player.getBlockZ(), 16);
         List<Column> columns = new ArrayList<>();
@@ -315,7 +320,13 @@ public final class WorldRegistry implements AutoCloseable {
             if (ingestedColumns.contains(column)) continue;
             LevelChunk chunk = level.getChunkSource().getChunkNow(column.x, column.z);
             if (chunk == null) continue;
-            onChunkLoad(level, chunk);
+            try {
+                onChunkLoad(level, chunk);
+            } catch (RuntimeException exception) {
+                // One bad chunk must not take the render thread down; the chunk
+                // load event will retry it when it is next loaded.
+                Photonics.warn("Skipping chunk {} while ingesting the world backlog", column, exception);
+            }
             ingested++;
         }
     }
