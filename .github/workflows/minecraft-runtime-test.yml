@@ -9,6 +9,8 @@ on:
       - "gradle.properties"
       - "ci/**"
       - ".github/workflows/minecraft-runtime-test.yml"
+  push:
+    branches: [feature/vitrail-iris-vulkan-compat]
   workflow_dispatch:
 
 permissions:
