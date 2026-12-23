@@ -27,7 +27,7 @@ public final class PhotonicsRenderer {
     private static final int LIGHT_NODE_SIZE = 8;
     private static final int LIGHT_WORLD_SIZE = 512;
     private static final int BLOCK_TABLE_CAPACITY = 8192;
-    private static final int MAX_CHUNK_SECTIONS = 4096;
+    private static final int MAX_CHUNK_SECTIONS = 8192;
 
     private static final RendererLifecycle LIFECYCLE =
         new RendererLifecycle(RenderSystem::isOnRenderThread);

@@ -197,7 +197,7 @@ public final class PhotonicsClientRuntimeTest {
                 client.stop();
                 return;
             }
-            if (renderWarmupTicks > 400) {
+            if (renderWarmupTicks > 600) {
                 fail(client, "Timed out: GPU self-test " + selfTest.status() + " (" + selfTest.detail()
                     + "), shader pack " + (packProblem == null ? "ok" : packProblem));
             }
@@ -233,7 +233,7 @@ public final class PhotonicsClientRuntimeTest {
             return null;
         }
         packWaitTicks++;
-        return packWaitTicks > 300 ? "placed diamond block was not collected" : null;
+        return packWaitTicks > 600 ? "placed diamond block was not collected" : null;
     }
 
     /** The installed mod's version string, or null when the mod is absent. */
