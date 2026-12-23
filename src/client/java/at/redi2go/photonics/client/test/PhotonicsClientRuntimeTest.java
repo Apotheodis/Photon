@@ -141,17 +141,17 @@ public final class PhotonicsClientRuntimeTest {
             }
 
             String irisVersion = modVersion("iris");
-            if (expectedEngine != null && expectedEngine.equals("IRIS") && irisVersion == null) {
-                fail(client, "Iris is installed but its version could not be read");
-                return;
+            if (expectedEngine != null && expectedEngine.equals("IRIS")) {
+                if (irisVersion == null) {
+                    fail(client, "Iris is installed but its version could not be read");
+                    return;
+                }
+                if (!irisVersion.startsWith("1.12.3")) {
+                    fail(client, "Expected Iris 1.12.3+26.3 but found " + irisVersion);
+                    return;
+                }
             }
-            if (irisVersion != null && !irisVersion.startsWith("1.12.3")) {
-                fail(client, "Expected Iris 1.12.3+26.3 but found " + irisVersion);
-                return;
-            }
-            if (irisVersion != null) {
-                Photonics.info("Active shader engine {}: {}.", ShaderEngine.installed(), irisVersion);
-            }
+            logEngineOnce(irisVersion);
 
             VulkanVoxelSelfTest selfTest = PhotonicsRenderer.selfTest();
             if (selfTest == null) {
@@ -217,7 +217,19 @@ public final class PhotonicsClientRuntimeTest {
     /** The installed mod's version string, or null when the mod is absent. */
     private static String modVersion(String modId) {
         var container = FabricLoader.getInstance().getModContainer(modId);
-        return container == null ? null : container.get().getMetadata().getVersion().getFriendlyString();
+        if (container.isEmpty()) return null;
+        return container.get().getMetadata().getVersion().getFriendlyString();
+    }
+
+    private static String loggedEngine;
+
+    /** Logs the engine once, not every tick. */
+    private static void logEngineOnce(String version) {
+        String line = version == null ? ShaderEngine.installed().name()
+            : ShaderEngine.installed() + ": " + version;
+        if (line.equals(loggedEngine)) return;
+        loggedEngine = line;
+        Photonics.info("Active shader engine {}.", line);
     }
 
     private static BlockPos findAirPosition(Minecraft client) {
