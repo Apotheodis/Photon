@@ -34,6 +34,7 @@ public final class PhotonicsClientRuntimeTest {
     private static volatile int renderWarmupTicks;
     private static volatile boolean blockUpdateVerified;
     private static int packWaitTicks;
+    private static int worldWaitTicks;
 
     private PhotonicsClientRuntimeTest() {
     }
@@ -48,7 +49,12 @@ public final class PhotonicsClientRuntimeTest {
     }
 
     private static void tick(Minecraft client) {
-        if (FINISHED.get() || client.level == null || client.player == null) {
+        if (FINISHED.get()) return;
+        if (client.level == null || client.player == null) {
+            worldWaitTicks++;
+            if (worldWaitTicks > 600) {
+                fail(client, "World/player never became available after " + worldWaitTicks + " ticks (still on a loading screen?)");
+            }
             return;
         }
 
@@ -112,6 +118,17 @@ public final class PhotonicsClientRuntimeTest {
 
     private static void verifyRenderer(Minecraft client) {
         renderWarmupTicks++;
+        if (renderWarmupTicks % 100 == 0) {
+            VulkanVoxelSelfTest selfTest = PhotonicsRenderer.selfTest();
+            Photonics.info(
+                "Probe status: ticks={}, lifecycle={}, selfTest={}, packEngine={}, maxLights={}",
+                renderWarmupTicks,
+                PhotonicsRenderer.lifecycle().state(),
+                selfTest == null ? "none" : selfTest.status() + " (" + selfTest.detail() + ")",
+                ShaderPackBridge.engine(),
+                ShaderPackBridge.settings().maxLights()
+            );
+        }
         RendererLifecycle lifecycle = PhotonicsRenderer.lifecycle();
         RendererLifecycle.State state = lifecycle.state();
 
