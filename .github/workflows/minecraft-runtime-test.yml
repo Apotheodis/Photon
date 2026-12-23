@@ -278,11 +278,12 @@ jobs:
             fi
           fi
           if [ -n "${{ matrix.no_photonics }}" ]; then
-            if grep -Eq 'Segmentation fault|signal 11|has exited|crash' "$log_file"; then
-              echo "::error::Iris+crashed without Photonics (crash is not our code)"
-              tail -n 40 "$log_file"
+            matches="$(grep -nE 'Segmentation fault|signal 11|# There is a crash report|Exception in thread' "$log_file" | tail -n 5)"
+            if [ -n "$matches" ]; then
+              echo "::error::Iris+pack crashed without Photonics (crash is not our code): $matches"
               exit 1
             fi
+            echo "control leg: clean Iris+pack run without Photonics"
             echo "control leg: no crash with Iris+pack and no Photonics"
             exit 0
           fi
