@@ -235,8 +235,10 @@ jobs:
           if [ -f "$log_file" ]; then
             if grep -Fq "Photonics client runtime test failed:" "$log_file"; then
               reason="$(grep -F 'Photonics client runtime test failed:' "$log_file" | tail -n 1 | cut -c1-800)"
+            elif grep -q "NoSuchElementException" "$log_file"; then
+              reason="$(grep -A 25 'NoSuchElementException' "$log_file" | head -n 40 | tr '\n' ' ' | cut -c1-1800)"
             else
-              reason="$(tail -n 40 "$log_file" | tr '\n' ' ' | cut -c1-1500)"
+              reason="$(grep -v 'ticks before testing' "$log_file" | tail -n 25 | tr '\n' ' ' | cut -c1-1500)"
             fi
           fi
           if [ -z "$reason" ] || ! grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"; then
