@@ -93,6 +93,11 @@ public final class PhotonicsConfig implements Variable.Owner {
         return GSON.fromJson(json, type);
     }
 
+    /** The provider the active shader pack registered, or null when none is loaded. */
+    public static synchronized LightsProvider getShaderPackProvider() {
+        return shaderPackProvider;
+    }
+
     public static synchronized void setShaderPackProvider(LightsProvider provider) {
         if (shaderPackProvider == provider) return;
         if (shaderPackProvider != null) {
