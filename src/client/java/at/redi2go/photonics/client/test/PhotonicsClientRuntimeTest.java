@@ -2,7 +2,11 @@ package at.redi2go.photonics.client.test;
 
 import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.PhotonicsClientDiagnostics;
+import at.redi2go.photonics.client.config.ShaderPackBridge;
 import at.redi2go.photonics.client.render.PhotonicsRenderer;
+import at.redi2go.photonics.client.render.ShaderEngine;
+import at.redi2go.photonics.client.render.vulkan.VulkanVoxelSelfTest;
+import at.redi2go.photonics.client.rendering.world.LightRegistry;
 import at.redi2go.photonics.client.render.RendererLifecycle;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -28,6 +32,7 @@ public final class PhotonicsClientRuntimeTest {
     private static volatile int waitTicks;
     private static volatile int renderWarmupTicks;
     private static volatile boolean blockUpdateVerified;
+    private static int packWaitTicks;
 
     private PhotonicsClientRuntimeTest() {
     }
@@ -69,7 +74,7 @@ public final class PhotonicsClientRuntimeTest {
         }
 
         if (blockUpdateVerified) {
-            verifyIrisPipeline(client);
+            verifyRenderer(client);
             return;
         }
 
@@ -87,11 +92,11 @@ public final class PhotonicsClientRuntimeTest {
             blockUpdateVerified = true;
             Photonics.info(
                 "Client runtime probe verified the integrated-server block update and "
-                    + "LevelChunkBlockUpdateMixin ({} -> {}). Waiting for Iris pipeline initialization.",
+                    + "LevelChunkBlockUpdateMixin ({} -> {}). Waiting for the renderer.",
                 baselineMixinCalls,
                 mixinCalls
             );
-            verifyIrisPipeline(client);
+            verifyRenderer(client);
             return;
         }
 
@@ -104,7 +109,7 @@ public final class PhotonicsClientRuntimeTest {
     }
 
 
-    private static void verifyIrisPipeline(Minecraft client) {
+    private static void verifyRenderer(Minecraft client) {
         renderWarmupTicks++;
         RendererLifecycle lifecycle = PhotonicsRenderer.lifecycle();
         RendererLifecycle.State state = lifecycle.state();
@@ -113,7 +118,7 @@ public final class PhotonicsClientRuntimeTest {
             Throwable failure = lifecycle.failure();
             fail(
                 client,
-                "Iris pipeline hook ran but Photonics renderer initialization failed: "
+                "Photonics renderer initialization failed: "
                     + (failure == null ? "unknown failure" : failure.getMessage())
             );
             return;
@@ -128,25 +133,71 @@ public final class PhotonicsClientRuntimeTest {
                 return;
             }
 
-            RendererLifecycle.Capabilities capabilities = lifecycle.capabilities();
-            if (!FINISHED.compareAndSet(false, true)) return;
-            Photonics.info(
-                "Client runtime test passed: block update Mixin ran and Iris {} pipeline initialized "
-                    + "Photonics block/light/world registries (generation {}).",
-                capabilities == null ? "unknown" : capabilities.backend(),
-                lifecycle.generation()
-            );
-            client.stop();
+            String expectedEngine = System.getProperty("photonics.expectEngine");
+            if (expectedEngine != null && !expectedEngine.equals(ShaderEngine.installed().name())) {
+                fail(client, "Expected shader engine " + expectedEngine + " but found " + ShaderEngine.installed());
+                return;
+            }
+
+            VulkanVoxelSelfTest selfTest = PhotonicsRenderer.selfTest();
+            if (selfTest == null) {
+                fail(client, "Renderer is active on " + lifecycle.capabilities().backend() + ", not on Vulkan");
+                return;
+            }
+            if (selfTest.status() == VulkanVoxelSelfTest.Status.FAILED) {
+                fail(client, "GPU voxel self-test failed: " + selfTest.detail());
+                return;
+            }
+            String packProblem = packProblem(client);
+            if (selfTest.status() == VulkanVoxelSelfTest.Status.PASSED && packProblem == null) {
+                if (!FINISHED.compareAndSet(false, true)) return;
+                Photonics.info(
+                    "Client runtime test passed: engine {}, backend {}, pack {}, GPU voxel check {}.",
+                    ShaderEngine.installed(),
+                    lifecycle.capabilities().backend(),
+                    ShaderPackBridge.engine() == null ? "none" : "via " + ShaderPackBridge.engine(),
+                    selfTest.detail()
+                );
+                client.stop();
+                return;
+            }
+            if (renderWarmupTicks > 400) {
+                fail(client, "Timed out: GPU self-test " + selfTest.status() + " (" + selfTest.detail()
+                    + "), shader pack " + (packProblem == null ? "ok" : packProblem));
+            }
             return;
         }
 
-        if (renderWarmupTicks > 20) {
-            fail(
-                client,
-                "Iris pipeline did not activate PhotonicsRenderer within 20 rendered client ticks "
-                    + "(lifecycle state: " + state + ")"
-            );
+        if (renderWarmupTicks > 100) {
+            fail(client, "PhotonicsRenderer did not activate within 100 client ticks (state: " + state + ")");
         }
+    }
+
+    /**
+     * Checks the pack in ci/shaderpacks/photonics-test, which sets maxLights to
+     * 1234 behind a conditional and makes diamond blocks a traced light through
+     * block.properties. Returns null when it was read correctly.
+     */
+    private static String packProblem(Minecraft client) {
+        String expected = System.getProperty("photonics.expectPack");
+        if (expected == null || expected.isEmpty()) return null;
+        if (!expected.equals(ShaderPackBridge.engine())) {
+            return "expected from " + expected + " but loaded by " + ShaderPackBridge.engine();
+        }
+        int maxLights = ShaderPackBridge.settings().maxLights();
+        if (maxLights != 1234) return "maxLights is " + maxLights + " instead of 1234";
+        LightRegistry lights = PhotonicsRenderer.lightRegistry();
+        if (lights == null) return "light registry is missing";
+        if (!lights.isTraced(Blocks.DIAMOND_BLOCK.defaultBlockState(), client.level)) {
+            return "diamond block is not a traced light";
+        }
+        // The registry rebuilds its list from block updates, so give it a moment.
+        if (lights.totalLights() > 0) {
+            packWaitTicks = 0;
+            return null;
+        }
+        packWaitTicks++;
+        return packWaitTicks > 300 ? "placed diamond block was not collected" : null;
     }
 
     private static BlockPos findAirPosition(Minecraft client) {

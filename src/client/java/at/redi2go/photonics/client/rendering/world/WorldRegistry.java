@@ -1,15 +1,25 @@
 package at.redi2go.photonics.client.rendering.world;
 
 import at.redi2go.photonics.client.Photonics;
-import at.redi2go.photonics.client.render.IrisGpuResourceAllocator;
+import at.redi2go.photonics.client.render.GpuAllocator;
 import at.redi2go.photonics.client.render.IrisMemoryManager;
+import at.redi2go.photonics.client.render.VoxelChecksum;
+import at.redi2go.photonics.client.rendering.world.buffer.MemoryRegion;
 import at.redi2go.photonics.client.rendering.world.position.PBlockPos;
 import at.redi2go.photonics.client.rendering.world.position.PChunkPos;
+import java.nio.ByteOrder;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
@@ -25,11 +35,25 @@ import org.joml.Vector3f;
  * represented by one PChunk and fed into the block/light registries.
  */
 public final class WorldRegistry implements AutoCloseable {
+    private static final int BACKLOG_CHUNKS_PER_TICK = 4;
+    private static final int MAX_CHECKED_SECTIONS = 256;
+
+    private record Column(int x, int z) {
+    }
+
+    /** Word offsets of live sections in the chunk table, with the checksum of what was uploaded. */
+    public record UploadedSections(int[] wordOffsets, VoxelChecksum checksum) {
+    }
+
     private final BlockRegistry blockRegistry;
     private final LightRegistry lightRegistry;
     private final IrisMemoryManager chunkMemoryManager;
     private final int maxChunks;
     private final Map<PChunkPos, PChunk> chunks = new LinkedHashMap<>();
+
+    /** Columns that were already loaded when this registry started, nearest first. */
+    private final Deque<Column> backlog = new ArrayDeque<>();
+    private final Set<Column> ingestedColumns = new HashSet<>();
 
     private volatile Level activeLevel;
     private PBlockPos currentOffset;
@@ -38,7 +62,7 @@ public final class WorldRegistry implements AutoCloseable {
     private boolean capacityWarningLogged;
 
     public WorldRegistry(
-        IrisGpuResourceAllocator allocator,
+        GpuAllocator allocator,
         BlockRegistry blockRegistry,
         LightRegistry lightRegistry,
         int maxChunks
@@ -52,19 +76,29 @@ public final class WorldRegistry implements AutoCloseable {
             "photonics:chunk_table",
             Math.multiplyExact(maxChunks, PChunk.VOXEL_COUNT * Integer.BYTES)
         );
+    }
 
-        ClientChunkEvents.CHUNK_LOAD.register(this::onChunkLoad);
-        ClientChunkEvents.CHUNK_UNLOAD.register(this::onChunkUnload);
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            Level level = client.level;
-            if (level == null) {
-                if (activeLevel != null) clearWorld();
-                return;
-            }
-            if (activeLevel != null && activeLevel != level) clearWorld();
-            if (activeLevel == null) activeLevel = level;
-            tick(level);
+    /**
+     * Forwards Fabric's events to whichever registry is current. Registered once:
+     * Fabric listeners cannot be removed, and a registry lives only as long as
+     * one renderer generation.
+     */
+    public static void installEventForwarding(Supplier<WorldRegistry> current) {
+        ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
+            WorldRegistry registry = current.get();
+            if (registry != null) registry.onChunkLoad(level, chunk);
         });
+        ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
+            WorldRegistry registry = current.get();
+            if (registry != null) registry.onChunkUnload(level, chunk);
+        });
+    }
+
+    public void onClientTick(Minecraft client) {
+        Level level = client.level;
+        if (activeLevel != null && activeLevel != level) clearWorld();
+        if (activeLevel == null) activeLevel = level;
+        tick(level);
     }
 
     public synchronized void onChunkLoad(Level level, LevelChunk chunk) {
@@ -76,6 +110,7 @@ public final class WorldRegistry implements AutoCloseable {
         int chunkZ = Math.floorDiv(chunk.getPos().getMinBlockZ(), 16);
         int minSection = Math.floorDiv(level.getMinY(), 16);
         LevelChunkSection[] sections = chunk.getSections();
+        ingestedColumns.add(new Column(chunkX, chunkZ));
 
         for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
             LevelChunkSection section = sections[sectionIndex];
@@ -160,6 +195,7 @@ public final class WorldRegistry implements AutoCloseable {
         if (closed || chunk == null) return;
         int chunkX = Math.floorDiv(chunk.getPos().getMinBlockX(), 16);
         int chunkZ = Math.floorDiv(chunk.getPos().getMinBlockZ(), 16);
+        ingestedColumns.remove(new Column(chunkX, chunkZ));
         int minSection = level == null ? 0 : Math.floorDiv(level.getMinY(), 16);
         LevelChunkSection[] sections = chunk.getSections();
         for (int i = 0; i < sections.length; i++) {
@@ -169,7 +205,7 @@ public final class WorldRegistry implements AutoCloseable {
         }
     }
 
-    /** Called by a future LevelChunk mixin after a single block-state change. */
+    /** Called by LevelChunkBlockUpdateMixin after a single block-state change. */
     public synchronized void onBlockUpdate(Level level, BlockPos position, BlockState newState) {
         if (closed || level == null || position == null || newState == null) return;
         if (activeLevel != null && activeLevel != level) return;
@@ -235,10 +271,13 @@ public final class WorldRegistry implements AutoCloseable {
         if (currentOffset == null) {
             currentOffset = nextOffset;
             previousOffset = nextOffset;
+            queueLoadedChunks(client);
         } else {
             previousOffset = currentOffset;
             currentOffset = nextOffset;
         }
+
+        ingestBacklog(level);
 
         lightRegistry.compileRegistry(
             level,
@@ -250,6 +289,52 @@ public final class WorldRegistry implements AutoCloseable {
         blockRegistry.upload();
         chunkMemoryManager.upload();
         lightRegistry.upload();
+    }
+
+    /**
+     * Chunks that arrived before this registry existed never fire a load event
+     * for it: the first ones of a world, and all of them after a pack reload.
+     */
+    private void queueLoadedChunks(Minecraft client) {
+        backlog.clear();
+        int radius = client.options.getEffectiveRenderDistance() + 1;
+        int centerX = Math.floorDiv(client.player.getBlockX(), 16);
+        int centerZ = Math.floorDiv(client.player.getBlockZ(), 16);
+        List<Column> columns = new ArrayList<>();
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) columns.add(new Column(x, z));
+        }
+        columns.sort(Comparator.comparingInt(column -> column.x * column.x + column.z * column.z));
+        for (Column column : columns) backlog.add(new Column(centerX + column.x, centerZ + column.z));
+    }
+
+    private void ingestBacklog(Level level) {
+        int ingested = 0;
+        while (ingested < BACKLOG_CHUNKS_PER_TICK && !backlog.isEmpty()) {
+            Column column = backlog.poll();
+            if (ingestedColumns.contains(column)) continue;
+            LevelChunk chunk = level.getChunkSource().getChunkNow(column.x, column.z);
+            if (chunk == null) continue;
+            onChunkLoad(level, chunk);
+            ingested++;
+        }
+    }
+
+    /** A sample of live sections, or null while there are none or some still await upload. */
+    public synchronized UploadedSections uploadedSections() {
+        if (closed || chunks.isEmpty() || chunkMemoryManager.hasPendingUploads()) return null;
+        int[] offsets = new int[Math.min(chunks.size(), MAX_CHECKED_SECTIONS)];
+        VoxelChecksum checksum = VoxelChecksum.EMPTY;
+        int index = 0;
+        for (PChunk chunk : chunks.values()) {
+            if (index == offsets.length) break;
+            MemoryRegion region = chunk.getMemory();
+            offsets[index++] = region.begin / Integer.BYTES;
+            var staged = region.getBuffer().duplicate().order(ByteOrder.nativeOrder());
+            staged.clear();
+            checksum = checksum.addSection(staged.asIntBuffer());
+        }
+        return new UploadedSections(offsets, checksum);
     }
 
     private PBlockPos calculateOffset(Vector3f camera) {
@@ -287,6 +372,8 @@ public final class WorldRegistry implements AutoCloseable {
             entry.getValue().free(chunkMemoryManager.memory());
         }
         chunks.clear();
+        backlog.clear();
+        ingestedColumns.clear();
         lightRegistry.clearTracedLights();
         currentOffset = null;
         previousOffset = null;

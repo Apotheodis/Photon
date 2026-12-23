@@ -3,7 +3,7 @@ package at.redi2go.photonics.client.rendering.world;
 import at.redi2go.photonics.client.config.PhotonicsConfig;
 import at.redi2go.photonics.client.config.lights.BlockLightInfo;
 import at.redi2go.photonics.client.config.lights.LightList;
-import at.redi2go.photonics.client.render.IrisGpuResourceAllocator;
+import at.redi2go.photonics.client.render.GpuAllocator;
 import at.redi2go.photonics.client.render.IrisMemoryManager;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryManager;
 import at.redi2go.photonics.client.rendering.world.buffer.SimpleMemoryOwner;
@@ -54,12 +54,12 @@ public final class LightRegistry implements AutoCloseable {
     private volatile int lightCount;
     private volatile boolean closed;
 
-    public LightRegistry(IrisGpuResourceAllocator allocator, int maxLights) {
+    public LightRegistry(GpuAllocator allocator, int maxLights) {
         this(allocator, maxLights, null);
     }
 
     public LightRegistry(
-        IrisGpuResourceAllocator allocator,
+        GpuAllocator allocator,
         int maxLights,
         LightBinningSettings binningSettings
     ) {

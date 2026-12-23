@@ -7,6 +7,7 @@ on:
       - "src/**"
       - "build.gradle"
       - "gradle.properties"
+      - "ci/**"
       - ".github/workflows/minecraft-runtime-test.yml"
   workflow_dispatch:
 
@@ -16,7 +17,24 @@ permissions:
 jobs:
   client-runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iris-vulkan
+            expect_engine: IRIS
+            expect_pack: "iris"
+            mods: "iris"
+          - name: vitrail-vulkan
+            expect_engine: VITRAIL
+            expect_pack: "vitrail"
+            mods: "vitrail"
+          - name: vanilla-vulkan
+            expect_engine: NONE
+            expect_pack: ""
+            mods: "none"
+    name: ${{ matrix.name }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
@@ -35,7 +53,7 @@ jobs:
       - name: Build Photonics
         run: gradle --no-daemon clean build
 
-      - name: Stage Photonics in the client mod directory
+      - name: Stage Photonics and the test shader pack
         shell: bash
         run: |
           set -euo pipefail
@@ -43,31 +61,36 @@ jobs:
           jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
           test -n "$jar_file"
           cp "$jar_file" run/mods/
-          echo "Staged $(basename "$jar_file")"
+          cp -r ci/shaderpacks/photonics-test/. run/mods/photonics-test/
+          echo "Staged $(basename "$jar_file") and ci/shaderpacks/photonics-test"
 
-      - name: Install Fabric API, Iris, and Sodium
+      - name: Install Fabric API, the shader engine, and Sodium
         shell: bash
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 \
             "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0%2B26.3/fabric-api-0.170.0%2B26.3.jar" \
             --output run/mods/fabric-api-0.170.0+26.3.jar
-          for entry in "fvZhQOqk iris-1.12.3+26.3.jar" "WpLMZKBh sodium-0.9.4+26.3.jar"; do
-            read -r version_id filename <<< "$entry"
-            download_url="$(curl --fail --silent --show-error --location --retry 3 \
-              "https://api.modrinth.com/v2/version/${version_id}" | \
-              python3 -c 'import json,sys; data=json.load(sys.stdin); print(next(item["url"] for item in data["files"] if item.get("primary")))')"
-            curl --fail --location --retry 3 "$download_url" --output "run/mods/$filename"
-          done
-          for mod in run/mods/fabric-api-*.jar run/mods/iris-*.jar run/mods/sodium-*.jar; do
+          if [ "${{ matrix.mods }}" != "none" ]; then
+            if [ "${{ matrix.mods }}" = "iris" ]; then engine="iris"; else engine="vitrail"; fi
+            for entry in "fvZhQOqk ${engine}-1.12.3+26.3.jar" "Q3nKuPKJ ${engine}-0.13.0-beta+mc26.3.jar"; do
+              read -r version_id filename <<< "$entry"
+              download_url="$(curl --fail --silent --show-error --location --retry 3 \
+                "https://api.modrinth.com/v2/version/${version_id}" | \
+                python3 -c 'import json,sys; data=json.load(sys.stdin); print(next(item["url"] for item in data["files"] if item.get("primary")))')"
+              curl --fail --location --retry 3 "$download_url" --output "run/mods/$filename"
+            done
+          fi
+          for mod in run/mods/fabric-api-*.jar $([ "${{ matrix.mods }}" != "none" ] && echo run/mods/*1.12.3+26.3.jar run/mods/*0.13.0-beta*.jar); do
             jar tf "$mod" | grep -q 'fabric.mod.json'
             echo "Verified mod metadata: $mod"
           done
 
-      - name: Install software OpenGL support
+      - name: Install software graphics support
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils xserver-xorg-core xserver-xorg-video-dummy
+          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils \
+            xserver-xorg-core xserver-xorg-video-dummy mesa-vulkan-drivers
 
       - name: Start Xorg dummy display and verify GLX
         shell: bash
@@ -159,12 +182,9 @@ jobs:
           java: "25"
           fabric-api: "none"
           xvfb: "true"
-          headlessmc-command: '--jvm "-Dphotonics.runtimeTest=true"'
+          headlessmc-command: >-
+            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }}"
           cache-mc: "github"
-        env:
-          DISPLAY: ":99"
-          LIBGL_ALWAYS_SOFTWARE: "1"
-          GALLIUM_DRIVER: "llvmpipe"
 
       - name: Verify Photonics client runtime probe result
         if: always()
@@ -177,7 +197,7 @@ jobs:
             echo "Photonics client runtime probe reported a failure."
             exit 1
           fi
-          grep -F "Client runtime test passed: block update Mixin ran and Iris" "$log_file"
+          grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"
           mkdir -p run/diagnostics
           resolved_log="$(readlink -f "$log_file")"
           cp "$resolved_log" run/diagnostics/latest.log
@@ -186,7 +206,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: minecraft-26.3-client-logs
+          name: minecraft-26.3-${{ matrix.name }}-logs
           path: |
             run/logs/
             run/diagnostics/

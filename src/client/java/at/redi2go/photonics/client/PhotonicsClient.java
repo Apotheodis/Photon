@@ -8,8 +8,11 @@ import at.redi2go.photonics.client.test.PhotonicsClientRuntimeTest;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import at.redi2go.photonics.client.render.ShaderEngine;
+import at.redi2go.photonics.client.rendering.world.WorldRegistry;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
@@ -25,9 +28,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
- * Client bootstrap for configuration watching and the Photonics debug entry.
- * Rendering, Iris/Sodium hooks, voxel passes, ReSTIR GI, and denoising remain
- * disabled until their 26.3 APIs are migrated and validated.
+ * Client bootstrap: configuration watching, world data events, and the debug
+ * entry. The lighting passes (ReSTIR GI, denoising) are not ported yet.
  */
 public final class PhotonicsClient implements ClientModInitializer {
     private static final Identifier FRAME_TIME_ENTRY =
@@ -56,11 +58,20 @@ public final class PhotonicsClient implements ClientModInitializer {
             stopConfigWatcher();
             PhotonicsRenderer.onClientStopping();
         });
+        WorldRegistry.installEventForwarding(PhotonicsRenderer::worldRegistry);
+        ClientTickEvents.END_CLIENT_TICK.register(PhotonicsRenderer::onClientTick);
         registerFrameTimeDebugEntry();
+        if (ShaderEngine.installed() == ShaderEngine.IRIS_AND_VITRAIL) {
+            Photonics.warn(
+                "Iris and Vitrail are both installed. Iris 1.12+ and Vitrail each draw shader packs on Vulkan, "
+                    + "so remove one of them."
+            );
+        }
         PhotonicsClientRuntimeTest.installIfRequested();
         Photonics.LOGGER.warn(
-            "Photonics client bootstrap initialized; Iris lifecycle diagnostics are attached, "
-                + "but Photonics render passes and shader kernels are not active."
+            "Photonics client initialized (shader engine: {}). Voxel and light data are active; "
+                + "the lighting passes are not ported yet.",
+            ShaderEngine.installed()
         );
     }
 

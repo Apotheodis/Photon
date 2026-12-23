@@ -15,11 +15,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import net.irisshaders.iris.shaderpack.IdMap;
-import net.irisshaders.iris.shaderpack.ShaderPack;
-import net.irisshaders.iris.shaderpack.materialmap.BlockEntry;
-import net.irisshaders.iris.shaderpack.materialmap.NamespacedId;
-import net.irisshaders.iris.shaderpack.materialmap.TagEntry;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -30,16 +25,17 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.level.block.state.properties.Property;
 
-/** Bridges Iris's block.properties ID map into Photonics light groups. */
+/** Resolves a shader pack's block.properties numbers into Photonics light groups. */
 public final class ShaderPackLights implements LightsProvider, Variable.Owner {
     LightDefines defines = LightDefines.EMPTY;
     LinkedHashMap<String, LightGroup> lights = new LinkedHashMap<>();
-    private ShaderPack shaderPack;
-    private Set<Block> usedBlocks;
-    private int revision;
+    private transient PackBlockIds blockIds;
+    private transient Set<Block> usedBlocks;
+    private transient int revision;
 
-    public void setShaderPack(ShaderPack pack) {
-        shaderPack = Objects.requireNonNull(pack, "pack");
+    public void setBlockIds(PackBlockIds ids) {
+        blockIds = Objects.requireNonNull(ids, "ids");
+        usedBlocks = null;
         if (defines == null) defines = new LightDefines();
         if (lights == null) lights = new LinkedHashMap<>();
         revision++;
@@ -49,12 +45,14 @@ public final class ShaderPackLights implements LightsProvider, Variable.Owner {
     private void loadUsedBlocks() {
         if (usedBlocks != null) return;
         usedBlocks = new HashSet<>();
-        IdMap idMap = shaderPack.getIdMap();
-        for (List<BlockEntry> entries : idMap.getBlockProperties().values()) {
-            for (BlockEntry entry : entries) {
-                lookup(entry.id()).ifPresent(usedBlocks::add);
-            }
+        for (PackBlockIds.Entry entry : blockIds.all()) {
+            if (!entry.tag()) lookup(entry.name()).ifPresent(usedBlocks::add);
         }
+    }
+
+    /** The groups the pack declared, in file order. */
+    public List<LightGroup> groups() {
+        return List.copyOf(lights.values());
     }
 
     @Override
@@ -73,11 +71,9 @@ public final class ShaderPackLights implements LightsProvider, Variable.Owner {
         if (type == LightBlock.TYPE) {
             try {
                 int id = Integer.parseInt(name);
-                IdMap idMap = shaderPack.getIdMap();
-                List<BlockEntry> blocks = idMap.getBlockProperties().get(id);
-                List<TagEntry> tags = idMap.getTagEntries().get(id);
-                if (blocks == null && tags == null) return Optional.empty();
-                return Optional.of(cast(new ShaderLightBlock(blocks, tags)));
+                List<PackBlockIds.Entry> entries = blockIds.entries(id);
+                if (entries.isEmpty()) return Optional.empty();
+                return Optional.of(cast(new ShaderLightBlock(entries)));
             } catch (NumberFormatException exception) {
                 return Optional.empty();
             }
@@ -90,55 +86,51 @@ public final class ShaderPackLights implements LightsProvider, Variable.Owner {
         return result;
     }
 
-    public static ShaderPackLights parse(String contents, ShaderPack pack) {
+    public static ShaderPackLights parse(String contents, PackBlockIds ids) {
         String json = ShaderPackPropertiesJson.extract(contents).orElse(null);
         ShaderPackLights parsed = json == null
             ? new ShaderPackLights()
             : PhotonicsConfig.fromJson(json, ShaderPackLights.class);
         if (parsed == null) parsed = new ShaderPackLights();
-        parsed.setShaderPack(pack);
+        parsed.setBlockIds(ids);
         return parsed;
     }
 
-    private static Optional<Block> lookup(NamespacedId id) {
-        Identifier identifier = Identifier.parse(id.toString());
-        return Optional.ofNullable(BuiltInRegistries.BLOCK.getValue(identifier));
+    private static Optional<Block> lookup(String name) {
+        // Packs list blocks of mods that are not installed; the registry would answer those with air.
+        return BuiltInRegistries.BLOCK.getOptional(Identifier.parse(name));
     }
 
     private final class ShaderLightBlock implements LightBlock {
-        private final List<BlockEntry> blocks;
-        private final List<TagEntry> tags;
+        private final List<PackBlockIds.Entry> entries;
 
-        private ShaderLightBlock(List<BlockEntry> blocks, List<TagEntry> tags) {
-            this.blocks = blocks;
-            this.tags = tags;
+        private ShaderLightBlock(List<PackBlockIds.Entry> entries) {
+            this.entries = entries;
         }
 
         @Override
         public List<LightPredicate> listPredicates() throws CommandSyntaxException {
             loadUsedBlocks();
-            ArrayList<LightPredicate> result = new ArrayList<>();
-
-            if (blocks != null) {
-                for (BlockEntry entry : blocks) {
-                    lookup(entry.id()).ifPresent(block ->
-                        result.add(new ShaderPredicate(block, entry.propertyPredicates())));
-                }
-            }
-
-            if (tags != null) {
-                for (TagEntry entry : tags) {
-                    Identifier identifier = Identifier.parse(entry.id().toString());
-                    TagKey<Block> key = TagKey.create(Registries.BLOCK, identifier);
+            LinkedHashMap<String, LightPredicate> result = new LinkedHashMap<>();
+            for (PackBlockIds.Entry entry : entries) {
+                if (entry.tag()) {
+                    TagKey<Block> key = TagKey.create(Registries.BLOCK, Identifier.parse(entry.name()));
                     for (Holder<Block> holder : BuiltInRegistries.BLOCK.getTagOrEmpty(key)) {
-                        Block block = holder.value();
-                        if (!usedBlocks.contains(block)) {
-                            result.add(new ShaderPredicate(block, entry.propertyPredicates()));
-                        }
+                        put(result, holder.value(), entry.properties());
                     }
+                    continue;
                 }
+                lookup(entry.name()).ifPresent(block -> put(result, block, entry.properties()));
             }
-            return List.copyOf(result);
+            return List.copyOf(result.values());
+        }
+
+        /** A block listed twice with the same properties is one light, not two. */
+        private static void put(
+            LinkedHashMap<String, LightPredicate> result, Block block, Map<String, String> properties
+        ) {
+            String key = block.toString() + '\u0000' + properties;
+            result.putIfAbsent(key, new ShaderPredicate(block, properties));
         }
     }
 

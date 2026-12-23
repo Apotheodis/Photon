@@ -43,6 +43,7 @@ dependencies {
     // Compile against these client-side APIs; users provide the runtime mods.
     compileOnly "maven.modrinth:YL57xq9U:${project.iris_version_id}"
     compileOnly "maven.modrinth:AANobbMI:${project.sodium_version_id}"
+    compileOnly "maven.modrinth:oSIKhgz3:${project.vitrail_version_id}"
 
     testImplementation "org.junit.jupiter:junit-jupiter:5.12.2"
     testImplementation "maven.modrinth:YL57xq9U:${project.iris_version_id}"

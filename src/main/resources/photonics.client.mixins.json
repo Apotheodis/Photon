@@ -2,13 +2,19 @@
   "required": true,
   "minVersion": "0.8",
   "package": "at.redi2go.photonics.client.mixin",
+  "plugin": "at.redi2go.photonics.client.mixin.PhotonicsMixinPlugin",
   "client": [
     "DebugScreenOverlayAccessor",
     "IrisRenderingPipelineMixin",
     "ShaderPropertiesMixin",
     "ShaderPackMixin",
     "LevelChunkBlockUpdateMixin",
-    "VanillaRenderingPipelineMixin"
+    "VanillaRenderingPipelineMixin",
+    "FrontendGpuDeviceAccessor",
+    "VulkanCommandEncoderInvoker",
+    "LevelRendererMixin",
+    "VitrailBlockIdsMixin",
+    "VitrailPackChoiceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

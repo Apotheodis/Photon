@@ -18,7 +18,7 @@ import net.irisshaders.iris.uniforms.buffer.DrawUniforms;
  * pipeline resources. This allocator intentionally exposes only private
  * storage images and storage buffers for Photonics work.</p>
  */
-public final class IrisGpuResourceAllocator {
+public final class IrisGpuResourceAllocator implements GpuAllocator {
     private final RenderBackend backend;
     private final RendererLifecycle lifecycle;
 
@@ -56,6 +56,7 @@ public final class IrisGpuResourceAllocator {
         return lifecycle.own(image);
     }
 
+    @Override
     public GpuBuffer createStorageBuffer(String name, long size, byte[] initialData) {
         requireName(name);
         if (size < 1) {
@@ -80,6 +81,7 @@ public final class IrisGpuResourceAllocator {
         return buffer;
     }
 
+    @Override
     public IrisMemoryManager createMemoryManager(String name, int byteCapacity) {
         if (byteCapacity < 1) throw new IllegalArgumentException("Memory arena capacity must be positive");
         GpuBuffer buffer = createStorageBuffer(name, byteCapacity, null);

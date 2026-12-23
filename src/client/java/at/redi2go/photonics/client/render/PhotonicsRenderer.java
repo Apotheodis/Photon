@@ -2,18 +2,24 @@ package at.redi2go.photonics.client.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import at.redi2go.photonics.client.Photonics;
+import at.redi2go.photonics.client.render.vulkan.VulkanCapabilities;
+import at.redi2go.photonics.client.render.vulkan.VulkanContext;
+import at.redi2go.photonics.client.render.vulkan.VulkanGpuAllocator;
+import at.redi2go.photonics.client.render.vulkan.VulkanVoxelSelfTest;
 import at.redi2go.photonics.client.rendering.world.BlockRegistry;
 import at.redi2go.photonics.client.rendering.world.LightBinningSettings;
 import at.redi2go.photonics.client.rendering.world.LightRegistry;
 import at.redi2go.photonics.client.rendering.world.PBlock;
 import at.redi2go.photonics.client.rendering.world.PChunk;
 import at.redi2go.photonics.client.rendering.world.WorldRegistry;
-import net.irisshaders.iris.Iris;
-import net.irisshaders.iris.backend.RenderBackend;
+import net.minecraft.client.Minecraft;
 
 /**
- * Owns Photonics block/light registries for the lifetime of an Iris pipeline.
- * No Photonics render or compute pass is registered yet.
+ * Owns Photonics block/light registries while a world is being rendered.
+ *
+ * <p>On Vulkan everything runs on Minecraft's own device, independent of the
+ * shader mod. OpenGL still goes through Iris. No Photonics lighting pass is
+ * registered yet.
  */
 public final class PhotonicsRenderer {
     private static final int MAX_LIGHTS = 4096;
@@ -27,12 +33,37 @@ public final class PhotonicsRenderer {
         new RendererLifecycle(RenderSystem::isOnRenderThread);
 
     private static boolean pipelineAttempted;
-    private static IrisGpuResourceAllocator allocator;
+    private static GpuAllocator allocator;
+    private static VulkanVoxelSelfTest selfTest;
     private static LightRegistry lightRegistry;
     private static BlockRegistry blockRegistry;
     private static WorldRegistry worldRegistry;
 
     private PhotonicsRenderer() {
+    }
+
+    /** Head of every level render, outside any render pass, whichever shader mod is installed. */
+    public static void onLevelRender() {
+        boolean vulkan = VulkanContext.deviceOrNull() != null;
+        // On OpenGL the Iris pipeline hooks start the renderer instead.
+        if (vulkan || !ShaderEngine.installed().hasIris()) onPipelineBegin();
+        if (selfTest == null || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) return;
+        try {
+            selfTest.dispatchWhenReady(worldRegistry);
+        } catch (RuntimeException failure) {
+            Photonics.error("Photonics GPU work failed; disabling it for this world", failure);
+            LIFECYCLE.fail(failure);
+            forgetResources();
+        }
+    }
+
+    /** End of every client tick. Releases everything once the player has left the world. */
+    public static void onClientTick(Minecraft client) {
+        if (client.level == null) {
+            if (pipelineAttempted) onPipelineDestroy();
+            return;
+        }
+        if (worldRegistry != null) worldRegistry.onClientTick(client);
     }
 
     public static void onPipelineBegin() {
@@ -43,12 +74,21 @@ public final class PhotonicsRenderer {
         pipelineAttempted = true;
 
         try {
-            RendererLifecycle.Capabilities capabilities = IrisBackendCapabilities.probe(LIFECYCLE);
+            boolean vulkan = VulkanContext.deviceOrNull() != null;
+            if (!vulkan && !ShaderEngine.installed().hasIris()) {
+                throw new IllegalStateException(
+                    "Photonics needs Minecraft's Vulkan renderer, or Iris when running on OpenGL"
+                );
+            }
+            RendererLifecycle.Capabilities capabilities = vulkan
+                ? VulkanCapabilities.probe()
+                : IrisBackendCapabilities.probe(LIFECYCLE);
             long generation = LIFECYCLE.begin(capabilities);
             LIFECYCLE.activate();
 
-            RenderBackend backend = Iris.getRenderBackend();
-            long maxStorageBufferBytes = IrisBackendCapabilities.maxStorageBufferSize(LIFECYCLE);
+            long maxStorageBufferBytes = vulkan
+                ? VulkanCapabilities.maxStorageBufferSize()
+                : IrisBackendCapabilities.maxStorageBufferSize(LIFECYCLE);
             int blockTableCapacity = StorageBufferCapacity.clamp(
                 BLOCK_TABLE_CAPACITY,
                 PBlock.BYTE_SIZE,
@@ -59,7 +99,9 @@ public final class PhotonicsRenderer {
                 Math.multiplyExact(PChunk.VOXEL_COUNT, Integer.BYTES),
                 maxStorageBufferBytes
             );
-            allocator = new IrisGpuResourceAllocator(backend, LIFECYCLE);
+            allocator = vulkan
+                ? new VulkanGpuAllocator(LIFECYCLE)
+                : IrisBackendCapabilities.allocator(LIFECYCLE);
 
             lightRegistry = LIFECYCLE.own(new LightRegistry(
                 allocator,
@@ -87,12 +129,14 @@ public final class PhotonicsRenderer {
                 lightRegistry,
                 chunkSectionCapacity
             ));
+            if (vulkan) selfTest = LIFECYCLE.own(new VulkanVoxelSelfTest());
 
             Photonics.info(
-                "Iris {} backend passed Photonics GPU capability checks; registry generation {} is initialized "
+                "{} backend (shader engine: {}) passed Photonics GPU capability checks; registry generation {} is initialized "
                     + "(block table {}, max lights {}, spatial bins enabled, chunk capacity {}, "
-                    + "max storage buffer {} bytes). No Photonics render passes are active yet.",
+                    + "max storage buffer {} bytes). No Photonics lighting pass is active yet.",
                 capabilities.backend(),
+                ShaderEngine.installed(),
                 generation,
                 blockTableCapacity,
                 MAX_LIGHTS,
@@ -108,12 +152,9 @@ public final class PhotonicsRenderer {
                     failure.addSuppressed(cleanupFailure);
                 }
             }
-            allocator = null;
-            lightRegistry = null;
-            blockRegistry = null;
-            worldRegistry = null;
+            forgetResources();
             Photonics.warn(
-                "Photonics registries remain disabled for this Iris pipeline: {}",
+                "Photonics registries remain disabled for this world: {}",
                 failure.getMessage()
             );
         }
@@ -127,10 +168,7 @@ public final class PhotonicsRenderer {
         } catch (RuntimeException failure) {
             Photonics.error("Could not fully dispose the Photonics renderer lifecycle", failure);
         } finally {
-            allocator = null;
-            lightRegistry = null;
-            blockRegistry = null;
-            worldRegistry = null;
+            forgetResources();
         }
     }
 
@@ -142,8 +180,21 @@ public final class PhotonicsRenderer {
         return LIFECYCLE;
     }
 
-    public static IrisGpuResourceAllocator allocator() {
+    public static GpuAllocator allocator() {
         return allocator;
+    }
+
+    /** The GPU voxel check of the current generation, or null outside Vulkan. */
+    public static VulkanVoxelSelfTest selfTest() {
+        return selfTest;
+    }
+
+    private static void forgetResources() {
+        allocator = null;
+        selfTest = null;
+        lightRegistry = null;
+        blockRegistry = null;
+        worldRegistry = null;
     }
 
     public static LightRegistry lightRegistry() {

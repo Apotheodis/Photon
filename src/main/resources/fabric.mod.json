@@ -3,7 +3,7 @@
   "id": "photonics",
   "version": "${version}",
   "name": "Photonics 26.3 Port (Work in Progress)",
-  "description": "The Photonics bootstrap is being migrated. Renderer, Iris/Sodium hooks, voxel passes, and GI pipeline are not yet active.",
+  "description": "Photonics for Minecraft 26.3, in progress. Voxel and light data run on Vulkan with Iris or Vitrail; the lighting passes are not yet active.",
   "authors": [
     "Redi2Go",
     "Essentuan",
@@ -28,9 +28,15 @@
     "fabricloader": ">=0.20.1",
     "minecraft": "26.3",
     "java": ">=25",
-    "fabric-api": "*",
-    "iris": ">=1.12.3+26.3-fabric",
-    "sodium": ">=0.9.4+mc26.3"
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "iris": ">=1.12.3",
+    "vitrail": ">=0.13.0-beta"
+  },
+  "breaks": {
+    "iris": "<1.12.3-",
+    "vitrail": "<0.13.0-beta"
   },
   "mixins": [
     {
