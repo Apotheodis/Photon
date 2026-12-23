@@ -10,6 +10,7 @@ import at.redi2go.photonics.client.rendering.world.LightRegistry;
 import at.redi2go.photonics.client.render.RendererLifecycle;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -139,6 +140,19 @@ public final class PhotonicsClientRuntimeTest {
                 return;
             }
 
+            String irisVersion = modVersion("iris");
+            if (expectedEngine != null && expectedEngine.equals("IRIS") && irisVersion == null) {
+                fail(client, "Iris is installed but its version could not be read");
+                return;
+            }
+            if (irisVersion != null && !irisVersion.startsWith("1.12.3")) {
+                fail(client, "Expected Iris 1.12.3+26.3 but found " + irisVersion);
+                return;
+            }
+            if (irisVersion != null) {
+                Photonics.info("Active shader engine {}: {}.", ShaderEngine.installed(), irisVersion);
+            }
+
             VulkanVoxelSelfTest selfTest = PhotonicsRenderer.selfTest();
             if (selfTest == null) {
                 fail(client, "Renderer is active on " + lifecycle.capabilities().backend() + ", not on Vulkan");
@@ -198,6 +212,12 @@ public final class PhotonicsClientRuntimeTest {
         }
         packWaitTicks++;
         return packWaitTicks > 300 ? "placed diamond block was not collected" : null;
+    }
+
+    /** The installed mod's version string, or null when the mod is absent. */
+    private static String modVersion(String modId) {
+        var container = FabricLoader.getInstance().getModContainer(modId);
+        return container == null ? null : container.get().getMetadata().getVersion().getFriendlyString();
     }
 
     private static BlockPos findAirPosition(Minecraft client) {

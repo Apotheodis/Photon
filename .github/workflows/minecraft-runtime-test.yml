@@ -88,6 +88,22 @@ jobs:
             echo "Verified mod metadata: $mod"
           done
 
+      - name: Verify the pinned Iris build
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.mods }}" != "iris" ]; then
+            echo "No Iris expected on this leg."
+            exit 0
+          fi
+          jar="$(ls run/mods/iris-*.jar | head -n1)"
+          version="$(python3 -c 'import json,sys,zipfile; print(json.load(zipfile.ZipFile(sys.argv[1]).read("fabric.mod.json"))["version"])' "$jar")"
+          echo "Iris jar: $jar (version $version)"
+          case "$version" in
+            1.12.3*) ;;
+            *) echo "::error::Expected Iris 1.12.3+26.3 but the staged jar is $version"; exit 1 ;;
+          esac
+
       - name: Install software graphics support
         run: |
           sudo apt-get update

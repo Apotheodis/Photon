@@ -35,7 +35,7 @@
     "vitrail": ">=0.13.0-beta"
   },
   "breaks": {
-    "iris": "<1.12.3-",
+    "iris": "<1.12.3",
     "vitrail": "<0.13.0-beta"
   },
   "mixins": [
