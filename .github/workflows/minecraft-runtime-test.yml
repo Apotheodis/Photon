@@ -75,12 +75,6 @@ jobs:
               mkdir -p run/vitrail
               echo "photonics-test" > run/vitrail/pack.txt
             fi
-            if [ "${{ matrix.name }}" = "iris-vulkan" ]; then
-              # Diagnostic: the pack's final pass is excluded to isolate whether the
-              # crash comes from the shader program or from the lights/block config.
-              mv run/shaderpacks/photonics-test/shaders/final.fsh /tmp/final.fsh.off
-              mv run/shaderpacks/photonics-test/shaders/final.vsh /tmp/final.vsh.off
-            fi
           fi
           echo "Staged $(basename "$jar_file") and ci/shaderpacks/photonics-test"
 
