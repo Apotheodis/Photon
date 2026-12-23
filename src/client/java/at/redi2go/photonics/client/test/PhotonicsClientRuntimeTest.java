@@ -51,6 +51,10 @@ public final class PhotonicsClientRuntimeTest {
     }
 
     private static void tick(Minecraft client) {
+        if (Boolean.parseBoolean(System.getProperty("photonics.warmOnly"))) {
+            if (client.level != null && client.player != null && renderWarmupTicks > 200) System.exit(0);
+            return;
+        }
         if (FINISHED.get()) {
             if (renderWarmupTicks > 1200) System.exit(3);
             return;

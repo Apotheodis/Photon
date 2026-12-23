@@ -239,6 +239,14 @@ jobs:
           sudo chmod +x /usr/local/bin/xvfb-run
           command -v xvfb-run
 
+      - name: Warm shader cache (compiles the pack, does not run the probe)
+        continue-on-error: true
+        uses: headlesshq/mc-runtime-test@5.1.0
+        with:
+          mc-version: "26.3"
+          headlessmc-command: >-
+            --jvm "-Dphotonics.warmOnly=true -Dphotonics.runtimeTest=false -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }}"
+
       - name: Launch Minecraft 26.3 with Fabric
         uses: headlesshq/mc-runtime-test@5.1.0
         with:
