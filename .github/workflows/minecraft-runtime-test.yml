@@ -36,6 +36,10 @@ jobs:
             expect_engine: NONE
             expect_pack: ""
             mods: "none"
+          - name: iris-nopack-vulkan
+            expect_engine: IRIS
+            expect_pack: ""
+            mods: "iris"
     name: ${{ matrix.name }}
     steps:
       - name: Check out repository
@@ -63,12 +67,14 @@ jobs:
           jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
           test -n "$jar_file"
           cp "$jar_file" run/mods/
-          # One copy only: a duplicate pack in two locations makes the engines load it twice.
-          mkdir -p run/shaderpacks
-          cp -r ci/shaderpacks/photonics-test/. run/shaderpacks/photonics-test/
-          if [ "${{ matrix.mods }}" = "vitrail" ]; then
-            mkdir -p run/vitrail
-            echo "photonics-test" > run/vitrail/pack.txt
+          # Only legs that ask for a pack get one, and only one copy.
+          if [ -n "${{ matrix.expect_pack }}" ]; then
+            mkdir -p run/shaderpacks
+            cp -r ci/shaderpacks/photonics-test/. run/shaderpacks/photonics-test/
+            if [ "${{ matrix.mods }}" = "vitrail" ]; then
+              mkdir -p run/vitrail
+              echo "photonics-test" > run/vitrail/pack.txt
+            fi
           fi
           echo "Staged $(basename "$jar_file") and ci/shaderpacks/photonics-test"
 
