@@ -246,7 +246,7 @@ jobs:
           fabric-api: "none"
           xvfb: "true"
           headlessmc-command: >-
-            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }}"
+            --jvm "-Dphotonics.runtimeTest=true -Dorg.lwjgl.util.Debug=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }}"
           cache-mc: "github"
 
       - name: Verify Photonics client runtime probe result
