@@ -96,13 +96,22 @@ jobs:
             echo "No Iris expected on this leg."
             exit 0
           fi
-          jar="$(ls run/mods/iris-*.jar | head -n1)"
-          version="$(python3 -c 'import json,sys,zipfile; print(json.load(zipfile.ZipFile(sys.argv[1]).read("fabric.mod.json"))["version"])' "$jar")"
-          echo "Iris jar: $jar (version $version)"
-          case "$version" in
-            1.12.3*) ;;
-            *) echo "::error::Expected Iris 1.12.3+26.3 but the staged jar is $version"; exit 1 ;;
-          esac
+          shopt -s nullglob
+          jars=(run/mods/iris-*.jar)
+          if [ ${#jars[@]} -eq 0 ]; then
+            echo "::error::No Iris jar staged on the iris leg"
+            exit 1
+          fi
+          ok=false
+          for jar in "${jars[@]}"; do
+            version="$(python3 -c 'import json,sys,zipfile; print(json.load(zipfile.ZipFile(sys.argv[1]).read("fabric.mod.json"))["version"])' "$jar" 2>/dev/null || echo UNKNOWN)"
+            echo "Iris jar: $(basename "$jar") (version $version)"
+            case "$version" in 1.12.3*) ok=true ;; esac
+          done
+          if [ "$ok" != true ]; then
+            echo "::error::Expected Iris 1.12.3+26.3 but none of the staged jars matched"
+            exit 1
+          fi
 
       - name: Install software graphics support
         run: |
@@ -216,6 +225,12 @@ jobs:
             exit 1
           fi
           grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"
+          {
+            echo "### ${{ matrix.name }} log tail"
+            echo '```'
+            tail -n 120 "$log_file"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
           mkdir -p run/diagnostics
           resolved_log="$(readlink -f "$log_file")"
           cp "$resolved_log" run/diagnostics/latest.log
