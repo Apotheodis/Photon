@@ -117,7 +117,7 @@ jobs:
               done
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::Expected Iris 1.12.3+26.3 but none of the staged jars matched"
+            echo "::error::Staged Iris versions: $(for jar in "${jars[@]}"; do python3 -c 'import json,sys,zipfile; print(json.load(zipfile.ZipFile(sys.argv[1]).read("fabric.mod.json"))["version"])' "$jar" 2>/dev/null || echo UNREADABLE; done | tr '\n' ' ')"
             exit 1
           fi
 
@@ -239,10 +239,16 @@ jobs:
           else
             echo "::error::No client log at $log_file; the client never started"
           fi
-          if [ ! -f "$log_file" ] || grep -Fq "Photonics client runtime test failed:" "$log_file"; then
-            reason="$(grep -E 'Photonics|ERROR|Exception|Error' "$log_file" 2>/dev/null | tail -n 4 | tr '\n' ' ' | cut -c1-900)"
-            echo "::error::Photonics runtime probe failed: ${reason:-no matching line in the log}"
-            echo "Photonics client runtime probe reported a failure."
+          reason=""
+          if [ ! -f "$log_file" ]; then
+            reason="no client log at $log_file; the client never started"
+          elif grep -Fq "Photonics client runtime test failed:" "$log_file"; then
+            reason="$(grep -E 'Photonics|ERROR|Exception' "$log_file" | tail -n 3 | tr '\n' ' ' | cut -c1-900)"
+          else
+            reason="$(grep -v '^[0-9][0-9]:' "$log_file" | tail -n 25 | tr '\n' ' ' | cut -c1-900)"
+          fi
+          if [ -z "$reason" ] || ! grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"; then
+            echo "::error::${{ matrix.name }} probe failure: ${reason}"
             exit 1
           fi
           grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"
