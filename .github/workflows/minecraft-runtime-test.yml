@@ -66,23 +66,47 @@ jobs:
           cp -r ci/shaderpacks/photonics-test/. run/mods/photonics-test/
           echo "Staged $(basename "$jar_file") and ci/shaderpacks/photonics-test"
 
-      - name: Install Fabric API, the shader engine, and Sodium
+      - name: Install Fabric API and the leg's shader engine
         shell: bash
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 \
             "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0%2B26.3/fabric-api-0.170.0%2B26.3.jar" \
             --output run/mods/fabric-api-0.170.0+26.3.jar
-          if [ "${{ matrix.mods }}" != "none" ]; then
-            if [ "${{ matrix.mods }}" = "iris" ]; then engine="iris"; else engine="vitrail"; fi
-            for entry in "fvZhQOqk ${engine}-1.12.3+26.3.jar" "Q3nKuPKJ ${engine}-0.13.0-beta+mc26.3.jar"; do
-              read -r version_id filename <<< "$entry"
-              download_url="$(curl --fail --silent --show-error --location --retry 3 \
-                "https://api.modrinth.com/v2/version/${version_id}" | \
-                python3 -c 'import json,sys; data=json.load(sys.stdin); print(next(item["url"] for item in data["files"] if item.get("primary")))')"
-              curl --fail --location --retry 3 "$download_url" --output "run/mods/$filename"
-            done
-          fi
+
+          download_version() {
+            local id="$1" filename="$2"
+            local url
+            url="$(curl --fail --silent --show-error --location --retry 3 \
+              "https://api.modrinth.com/v2/version/${id}" | \
+              python3 -c 'import json,sys; data=json.load(sys.stdin); print(next(item["url"] for item in data["files"] if item.get("primary")))')"
+            curl --fail --location --retry 3 "$url" --output "run/mods/$filename"
+            if ! jar tf "run/mods/$filename" | grep -q 'fabric.mod.json'; then
+              echo "::error::$filename is not a usable mod jar (no fabric.mod.json)"
+              exit 1
+            fi
+            echo "Installed $filename"
+          }
+
+          # Each leg installs exactly one engine: Iris and Vitrail both pin Sodium
+          # 0.9.x with overlapping-but-not-identical ranges, so both together fail.
+          case "${{ matrix.mods }}" in
+            iris)
+              download_version fvZhQOqk iris-1.12.3+26.3.jar
+              download_version WpLMZKBh sodium-0.9.4+26.3.jar
+              ;;
+            vitrail)
+              download_version Q3nKuPKJ vitrail-0.13.0-beta+mc26.3.jar
+              download_version WpLMZKBh sodium-0.9.4+26.3.jar
+              ;;
+            none)
+              echo "No shader engine on this leg"
+              ;;
+            *)
+              echo "::error::Unknown matrix mods '${{ matrix.mods }}'"
+              exit 1
+              ;;
+          esac
           for mod in run/mods/fabric-api-*.jar $([ "${{ matrix.mods }}" != "none" ] && echo run/mods/*1.12.3+26.3.jar run/mods/*0.13.0-beta*.jar); do
             jar tf "$mod" | grep -q 'fabric.mod.json'
             echo "Verified mod metadata: $mod"
@@ -243,9 +267,9 @@ jobs:
           if [ ! -f "$log_file" ]; then
             reason="no client log at $log_file; the client never started"
           elif grep -Fq "Photonics client runtime test failed:" "$log_file"; then
-            reason="$(grep -E 'Photonics|ERROR|Exception' "$log_file" | tail -n 3 | tr '\n' ' ' | cut -c1-900)"
+            reason="$(grep -E 'self-test|Timed out|Photonics|ERROR|Exception' "$log_file" | tail -n 4 | tr '\n' ' ' | cut -c1-900)"
           else
-            reason="$(grep -v '^[0-9][0-9]:' "$log_file" | tail -n 25 | tr '\n' ' ' | cut -c1-900)"
+            reason="$(grep -E 'self-test|Timed out|ERROR|Exception|WARN' "$log_file" | tail -n 4 | tr '\n' ' ' | cut -c1-900)"
           fi
           if [ -z "$reason" ] || ! grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"; then
             echo "::error::${{ matrix.name }} probe failure: ${reason}"
