@@ -35,6 +35,7 @@ public final class PhotonicsClientRuntimeTest {
     private static volatile boolean blockUpdateVerified;
     private static int packWaitTicks;
     private static int worldWaitTicks;
+    private static final java.util.concurrent.atomic.AtomicBoolean dumped = new java.util.concurrent.atomic.AtomicBoolean(false);
 
     private PhotonicsClientRuntimeTest() {
     }
@@ -52,6 +53,17 @@ public final class PhotonicsClientRuntimeTest {
         if (FINISHED.get()) {
             if (renderWarmupTicks > 1200) System.exit(3);
             return;
+        }
+        if (renderWarmupTicks > 900 && !Thread.dumped.get()) {
+            Thread.dumped.set(true);
+            StringBuilder sb = new StringBuilder("Photonics probe watchdog: still not finished after ");
+            sb.append(renderWarmupTicks).append(" ticks, dumping all threads:\n");
+            for (Thread t : Thread.getAllStackTraces().keySet()) {
+                sb.append("  ").append(t.getName()).append(" [").append(t.getState()).append("]\n");
+                for (StackTraceElement e : t.getStackTrace()) sb.append("      ").append(e).append('\n');
+            }
+            Photonics.error(sb.toString());
+            System.exit(4);
         }
         if (client.level == null || client.player == null) {
             worldWaitTicks++;

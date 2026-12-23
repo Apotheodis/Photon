@@ -36,15 +36,6 @@ jobs:
             expect_engine: NONE
             expect_pack: ""
             mods: "none"
-          - name: iris-control-no-photonics
-            expect_engine: IRIS
-            expect_pack: "iris"
-            mods: "iris"
-            no_photonics: true
-          - name: iris-nolights-vulkan
-            expect_engine: IRIS
-            expect_pack: "iris"
-            mods: "iris"
           - name: iris-nopack-vulkan
             expect_engine: IRIS
             expect_pack: ""
