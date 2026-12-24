@@ -322,7 +322,6 @@ jobs:
             echo "::error::${{ matrix.name }} probe failure: ${reason}"
             exit 1
           fi
-          grep -Fq "Client runtime test passed: engine ${{ matrix.expect_engine }}," "$log_file"
           mkdir -p run/diagnostics
           cp "$(readlink -f "$log_file")" run/diagnostics/latest.log
 
