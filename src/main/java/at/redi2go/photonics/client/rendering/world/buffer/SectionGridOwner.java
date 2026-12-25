@@ -23,6 +23,10 @@ public final class SectionGridOwner implements MemoryOwner {
         grid[(y * width + x) * depth + z] = offset;
     }
 
+    public int[] grid() {
+        return grid;
+    }
+
     public int get(int x, int y, int z) {
         if (x < 0 || y < 0 || z < 0 || x >= width || y >= height || z >= depth) return 0;
         return grid[(y * width + x) * depth + z];

@@ -412,6 +412,10 @@ public final class WorldRegistry implements AutoCloseable {
         return sectionGridManager;
     }
 
+    public SectionGridOwner sectionGrid() {
+        return sectionGrid;
+    }
+
     public IrisMemoryManager chunkMemoryManager() {
         return chunkMemoryManager;
     }

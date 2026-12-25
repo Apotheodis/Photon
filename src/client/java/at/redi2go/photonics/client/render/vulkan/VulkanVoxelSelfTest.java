@@ -21,6 +21,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
     public enum Status { WAITING, DISPATCHED, PASSED, FAILED }
 
     private static final String SHADER = "/assets/photonics/shaders/compute/voxel_checksum.comp";
+    private static final String GRID_PROBE_SHADER = "/assets/photonics/shaders/compute/section_grid_probe.comp";
     private static final int RESULT_BYTES = 2 * Integer.BYTES;
 
     private Status status = Status.WAITING;
@@ -59,6 +60,46 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             }
             pipeline.dispatch(count, 1, 1, (VulkanGpuBuffer) world.chunkMemoryManager().buffer(), live, result);
             encoder.copyToBuffer(result.slice(), readback.slice());
+            int checksumOccupied;
+            try (var view = readback.map(true, false)) {
+                checksumOccupied = view.data().order(ByteOrder.nativeOrder()).getInt(0);
+            }
+
+            // Second pass: re-sum the chunk table through the section grid. The
+            // occupied count must match the direct checksum; a wrong grid shows up
+            // as a mismatch instead of a silently wrong shadow.
+            try (VulkanStorageBuffer grid = VulkanStorageBuffer.create(
+                "photonics:self_test_grid", (long) SECTION_GRID_CELLS * Integer.BYTES
+            );
+                 VulkanStorageBuffer probeResult = VulkanStorageBuffer.create(
+                     "photonics:self_test_grid_result", 2 * Integer.BYTES
+                 );
+                 VulkanComputePipeline gridPipeline = new VulkanComputePipeline(
+                     "section_grid_probe.comp", gridProbeSource(), SECTION_GRID_CELLS / 64 + 1
+                 )) {
+                var gridBytes = MemoryUtil.memAlloc(SECTION_GRID_CELLS * Integer.BYTES);
+                try {
+                    gridBytes.asIntBuffer().put(world.sectionGrid().grid());
+                    encoder.writeToBuffer(grid.slice(), gridBytes);
+                } finally {
+                    MemoryUtil.memFree(gridBytes);
+                }
+                var zeros = MemoryUtil.memAlloc(2 * Integer.BYTES);
+                try {
+                    zeros.asIntBuffer().put(0, 0);
+                    zeros.asIntBuffer().put(1, 0);
+                    encoder.writeToBuffer(probeResult.slice(), zeros);
+                } finally {
+                    MemoryUtil.memFree(zeros);
+                }
+                gridPipeline.dispatch(
+                    SECTION_GRID_CELLS / 64 + 1, 1, 1,
+                    (VulkanGpuBuffer) world.chunkMemoryManager().buffer(),
+                    grid, probeResult
+                );
+                encoder.copyToBuffer(probeResult.slice(), readback.slice());
+            }
+            RenderSystem.queueFencedTask(() -> finishGridProbe(readback, checksumOccupied));
         } catch (RuntimeException | Error failure) {
             readback.close();
             fail(failure.toString());
@@ -86,10 +127,45 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
         Photonics.info("Vulkan voxel self-test passed: {}.", detail);
     }
 
+    private void finishGridProbe(GpuBuffer readback, int expectedOccupied) {
+        try (readback) {
+            try (var view = readback.map(true, false)) {
+                var data = view.data().order(ByteOrder.nativeOrder());
+                int occupied = data.getInt(0);
+                int mismatch = data.getInt(Integer.BYTES);
+                if (mismatch != 0) {
+                    fail("Section grid probe found " + mismatch + " invalid section offsets");
+                    return;
+                }
+                if (occupied != expectedOccupied) {
+                    fail("Section grid re-summed " + occupied + " voxels but the chunk table holds "
+                        + expectedOccupied);
+                    return;
+                }
+                Photonics.info(
+                    "Section grid probe passed: {} cells, {} voxels re-summed through the grid.",
+                    SECTION_GRID_CELLS,
+                    occupied
+                );
+            }
+        }
+    }
+
     private void fail(String reason) {
         status = Status.FAILED;
         detail = reason;
         Photonics.warn("Vulkan voxel self-test failed: {}", reason);
+    }
+
+    private static final int SECTION_GRID_CELLS = 64 * 64 * 64;
+
+    private static String gridProbeSource() {
+        try (InputStream stream = VulkanVoxelSelfTest.class.getResourceAsStream(GRID_PROBE_SHADER)) {
+            if (stream == null) throw new IllegalStateException("Missing shader " + GRID_PROBE_SHADER);
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
     }
 
     private static String source() {
