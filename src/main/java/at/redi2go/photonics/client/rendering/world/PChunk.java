@@ -6,6 +6,7 @@ import at.redi2go.photonics.client.rendering.world.buffer.MemoryOwner;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryRegion;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import net.minecraft.world.level.block.state.BlockState;
 import java.nio.IntBuffer;
 import java.util.Arrays;
 import java.util.Objects;
@@ -18,6 +19,8 @@ public final class PChunk implements MemoryOwner {
 
     private final Schematic schematic = new Schematic(CHUNK_SIZE, CHUNK_SIZE, CHUNK_SIZE);
     private final PBlock[] blockAt = new PBlock[VOXEL_COUNT];
+    /** Sky brightness per voxel, indexed the same way as the schematic. */
+    private final byte[] voxelSky = new byte[VOXEL_COUNT];
     private final Object2IntMap<PBlock> blocks = new Object2IntOpenHashMap<>();
     private MemoryRegion chunkMemory;
     private boolean dirty = true;
@@ -28,6 +31,7 @@ public final class PChunk implements MemoryOwner {
         }
         blocks.clear();
         Arrays.fill(blockAt, null);
+        Arrays.fill(voxelSky, (byte) -1);
         if (schematic.getState() != Schematic.UNINITIALIZED) schematic.reset();
         for (int x = 0; x < CHUNK_SIZE; x++) {
             for (int y = 0; y < CHUNK_SIZE; y++) {
@@ -40,6 +44,7 @@ public final class PChunk implements MemoryOwner {
     }
 
     public synchronized void set(int x, int y, int z, PBlock block, int skyBrightness) {
+        voxelSky[Schematic.toSchematicIndex(x, y, z)] = (byte) skyBrightness;
         if (!schematic.isInBounds(x, y, z)) {
             throw new IndexOutOfBoundsException("Chunk voxel coordinate is out of bounds");
         }
@@ -47,7 +52,6 @@ public final class PChunk implements MemoryOwner {
             throw new IllegalArgumentException("Sky brightness must be -1 or in [0, 15]");
         }
 
-        if (schematic.getState() != Schematic.UNINITIALIZED) schematic.reset();
         int voxelIndex = Schematic.toSchematicIndex(x, y, z);
         PBlock previous = blockAt[voxelIndex];
         int value = 0;
@@ -77,7 +81,6 @@ public final class PChunk implements MemoryOwner {
             blockAt[voxelIndex] = block;
         }
 
-        schematic.setEntry(x, y, z, value);
         dirty = true;
     }
 
@@ -115,10 +118,29 @@ public final class PChunk implements MemoryOwner {
         if (!dirty) return false;
         if (chunkMemory == null) throw new IllegalStateException("Cannot update an unallocated chunk");
 
+        // Expand the per-voxel grid into the block-index layout the shader reads.
         schematic.reset();
+        for (int i = 0; i < VOXEL_COUNT; i++) {
+            PBlock block = blockAt[i];
+            int value = 0;
+            if (block != null) {
+                MemoryRegion blockMemory = block.getMemory();
+                if (blockMemory == null) {
+                    value = 0;
+                } else {
+                    int blockIndex = blockMemory.begin / PBlock.BYTE_SIZE;
+                    if (blockIndex >= 1 && blockIndex <= 8191) {
+                        value = blockIndex;
+                        int sky = voxelSky[i] & 0xFF;
+                        if (sky >= 0 && sky <= 15) value |= sky << 13;
+                    }
+                }
+            }
+            schematic.setEntry(i % PChunk.CHUNK_SIZE, (i / PChunk.CHUNK_SIZE) % PChunk.CHUNK_SIZE, i / (PChunk.CHUNK_SIZE * PChunk.CHUNK_SIZE), value);
+        }
         schematic.initialize();
-        schematic.optimizeThreaded().join();
-
+        // No schematic optimisation: it merges runs of identical air, which would
+        // destroy the per-voxel block layout the tracer reads.
         int[] packed = schematic.getData();
         if (packed.length != VOXEL_COUNT) {
             throw new IllegalStateException("Chunk schematic must contain exactly 16^3 entries");
