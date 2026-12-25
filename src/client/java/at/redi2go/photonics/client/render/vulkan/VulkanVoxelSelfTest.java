@@ -22,6 +22,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
 
     private static final String SHADER = "/assets/photonics/shaders/compute/voxel_checksum.comp";
     private static final String GRID_PROBE_SHADER = "/assets/photonics/shaders/compute/section_grid_probe.comp";
+    private static final String SHADOW_PROBE_SHADER = "/assets/photonics/shaders/compute/shadow_probe.comp";
     private static final int RESULT_BYTES = 2 * Integer.BYTES;
 
     private Status status = Status.WAITING;
@@ -42,6 +43,21 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
             RESULT_BYTES
         );
+        GpuBuffer checksumReadback = RenderSystem.getDevice().createBuffer(
+            () -> "photonics:self_test_checksum_readback",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+            RESULT_BYTES
+        );
+        GpuBuffer gridReadback = RenderSystem.getDevice().createBuffer(
+            () -> "photonics:self_test_grid_readback",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+            RESULT_BYTES
+        );
+        GpuBuffer shadowReadback = RenderSystem.getDevice().createBuffer(
+            () -> "photonics:self_test_shadow_readback",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+            RESULT_BYTES
+        );
         try (
             VulkanStorageBuffer live = VulkanStorageBuffer.create(
                 "photonics:self_test_sections", (long) count * Integer.BYTES
@@ -59,7 +75,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                 MemoryUtil.memFree(offsets);
             }
             pipeline.dispatch(count, 1, 1, (VulkanGpuBuffer) world.chunkMemoryManager().buffer(), live, result);
-            encoder.copyToBuffer(result.slice(), readback.slice());
+            encoder.copyToBuffer(result.slice(), checksumReadback.slice());
             int checksumOccupied;
             try (var view = readback.map(true, false)) {
                 checksumOccupied = view.data().order(ByteOrder.nativeOrder()).getInt(0);
@@ -74,8 +90,17 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                  VulkanStorageBuffer probeResult = VulkanStorageBuffer.create(
                      "photonics:self_test_grid_result", 2 * Integer.BYTES
                  );
+                 VulkanStorageBuffer lights = VulkanStorageBuffer.create(
+                     "photonics:self_test_lights", 20 * Float.BYTES
+                 );
+                 VulkanStorageBuffer shadowResult = VulkanStorageBuffer.create(
+                     "photonics:self_test_shadow_result", 2 * Integer.BYTES
+                 );
                  VulkanComputePipeline gridPipeline = new VulkanComputePipeline(
                      "section_grid_probe.comp", gridProbeSource(), SECTION_GRID_CELLS / 64 + 1
+                 );
+                 VulkanComputePipeline shadowPipeline = new VulkanComputePipeline(
+                     "shadow_probe.comp", shadowProbeSource(), 32 / 64 + 1
                  )) {
                 var gridBytes = MemoryUtil.memAlloc(SECTION_GRID_CELLS * Integer.BYTES);
                 try {
@@ -84,28 +109,71 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                 } finally {
                     MemoryUtil.memFree(gridBytes);
                 }
+
                 var zeros = MemoryUtil.memAlloc(2 * Integer.BYTES);
                 try {
                     zeros.asIntBuffer().put(0, 0);
                     zeros.asIntBuffer().put(1, 0);
                     encoder.writeToBuffer(probeResult.slice(), zeros);
+                    encoder.writeToBuffer(shadowResult.slice(), zeros);
                 } finally {
                     MemoryUtil.memFree(zeros);
                 }
+
+                var lightBytes = MemoryUtil.memAlloc(20 * Float.BYTES);
+                try {
+                    lightBytes.asFloatBuffer().put(new float[] {
+                        1.0F, 1.0F, 1.0F, 32.0F,
+                        -1.0F, 1.0F, 1.0F, 32.0F,
+                        0.0F, 2.0F, 0.0F, 32.0F,
+                        0.0F, 0.0F, 0.0F, 1.0F,
+                        0.5F, 0.5F, 0.5F, 1.0F,
+                        -0.5F, 0.5F, 0.5F, 1.0F,
+                        0.5F, -0.5F, 0.5F, 1.0F,
+                        -0.5F, -0.5F, 0.5F, 1.0F,
+                        0.0F, 0.0F, 1.0F, 1.0F,
+                        0.0F, 0.0F, -1.0F, 1.0F,
+                        1.0F, 0.0F, 0.0F, 1.0F,
+                        -1.0F, 0.0F, 0.0F, 1.0F,
+                        0.0F, 1.0F, 0.0F, 1.0F,
+                        0.0F, -1.0F, 0.0F, 1.0F,
+                        1.0F, 1.0F, 0.0F, 1.0F,
+                        -1.0F, -1.0F, 0.0F, 1.0F,
+                        0.0F, 0.0F, 0.0F, 1.0F,
+                        1.0F, 0.0F, 0.0F, 1.0F,
+                        0.0F, 1.0F, 0.0F, 1.0F,
+                        0.0F, 0.0F, 1.0F, 1.0F
+                    });
+                    encoder.writeToBuffer(lights.slice(), lightBytes);
+                } finally {
+                    MemoryUtil.memFree(lightBytes);
+                }
+
                 gridPipeline.dispatch(
                     SECTION_GRID_CELLS / 64 + 1, 1, 1,
                     (VulkanGpuBuffer) world.chunkMemoryManager().buffer(),
                     grid, probeResult
                 );
-                encoder.copyToBuffer(probeResult.slice(), readback.slice());
+                encoder.copyToBuffer(probeResult.slice(), gridReadback.slice());
+
+                shadowPipeline.dispatch(
+                    32 / 64 + 1, 4, 1,
+                    (VulkanGpuBuffer) world.chunkMemoryManager().buffer(),
+                    grid, lights, shadowResult
+                );
+                encoder.copyToBuffer(shadowResult.slice(), shadowReadback.slice());
             }
-            RenderSystem.queueFencedTask(() -> finishGridProbe(readback, checksumOccupied));
+            RenderSystem.queueFencedTask(() -> finishGridProbe(gridReadback, checksumOccupied));
+            RenderSystem.queueFencedTask(() -> finishShadowProbe(shadowReadback));
         } catch (RuntimeException | Error failure) {
             readback.close();
+            gridReadback.close();
+            shadowReadback.close();
+            checksumReadback.close();
             fail(failure.toString());
             throw failure;
         }
-        RenderSystem.queueFencedTask(() -> finish(readback, count, sections.checksum()));
+        RenderSystem.queueFencedTask(() -> finish(checksumReadback, count, sections.checksum()));
     }
 
     private void finish(GpuBuffer readback, int sections, VoxelChecksum expected) {
@@ -151,6 +219,24 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
         }
     }
 
+    private void finishShadowProbe(GpuBuffer readback) {
+        try (readback) {
+            try (var view = readback.map(true, false)) {
+                var data = view.data().order(ByteOrder.nativeOrder());
+                int visible = data.getInt(0);
+                int occluded = data.getInt(Integer.BYTES);
+                Photonics.info(
+                    "Shadow probe: {} visible, {} occluded rays through the voxel grid.",
+                    visible,
+                    occluded
+                );
+                if (occluded == 0 && visible == 0) {
+                    fail("Shadow probe ran over an empty voxel grid");
+                }
+            }
+        }
+    }
+
     private void fail(String reason) {
         status = Status.FAILED;
         detail = reason;
@@ -158,6 +244,15 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
     }
 
     private static final int SECTION_GRID_CELLS = 64 * 64 * 64;
+
+    private static String shadowProbeSource() {
+        try (InputStream stream = VulkanVoxelSelfTest.class.getResourceAsStream(SHADOW_PROBE_SHADER)) {
+            if (stream == null) throw new IllegalStateException("Missing shader " + SHADOW_PROBE_SHADER);
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
 
     private static String gridProbeSource() {
         try (InputStream stream = VulkanVoxelSelfTest.class.getResourceAsStream(GRID_PROBE_SHADER)) {

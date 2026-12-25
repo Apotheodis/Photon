@@ -1,0 +1,54 @@
+#version 450
+
+// Marches rays from sample points toward a light and counts how many hit solid
+// voxels first. Runs on the section grid and chunk table, so it validates the
+// geometry the shadow pass will use without needing a render pass.
+layout(local_size_x = 64) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer ChunkTable { uint voxels[]; };
+layout(std430, set = 0, binding = 1) readonly buffer SectionGrid { uint sections[]; };
+layout(std430, set = 0, binding = 2) readonly buffer Lights { vec4 lights[]; }; // xyz position, w radius
+layout(std430, set = 0, binding = 3) buffer Result { uint visible; uint occluded; };
+
+const uint GRID_WIDTH = 64u;
+const uint GRID_HEIGHT = 64u;
+const uint GRID_DEPTH = 64u;
+const uint SECTION_VOXELS = 4096u;
+const uint STEPS = 64u;
+
+uint sectionAt(vec3 blockPos) {
+    ivec3 c = ivec3(floor(blockPos));
+    int cx = c.x + int(GRID_WIDTH / 2u);
+    int cy = c.y + int(GRID_HEIGHT / 2u);
+    int cz = c.z + int(GRID_DEPTH / 2u);
+    if (cx < 0 || cy < 0 || cz < 0 || cx >= int(GRID_WIDTH)
+        || cy >= int(GRID_HEIGHT) || cz >= int(GRID_DEPTH)) return 0u;
+    return sections[(cy * int(GRID_WIDTH) + cx) * int(GRID_DEPTH) + cz];
+}
+
+bool hitsSolid(uint start, vec3 localPos, vec3 dir, float maxDist) {
+    for (uint step = 0u; step < STEPS; step++) {
+        float t = float(step) / float(STEPS) * maxDist;
+        vec3 p = localPos + dir * t;
+        ivec3 b = ivec3(floor(p));
+        if (b.x < 0 || b.y < 0 || b.z < 0 || b.x > 15 || b.y > 15 || b.z > 15) continue;
+        uint voxel = voxels[start + (b.y * 16u + b.x) * 16u + b.z];
+        if (voxel != 0u) return true;
+    }
+    return false;
+}
+
+void main() {
+    uint sample = gl_GlobalInvocationID.x;
+    uint lightIndex = gl_LocalInvocationID.y;
+    if (sample >= 32u || lightIndex >= 4u) return;
+
+    vec4 light = lights[lightIndex];
+    vec3 origin = lights[16u + sample].xyz;
+    vec3 dir = normalize(light.xyz - origin);
+    uint start = sectionAt(origin);
+    if (start == 0u) return;
+
+    if (hitsSolid(start, origin, dir, light.w)) atomicAdd(Result.occluded, 1u);
+    else atomicAdd(Result.visible, 1u);
+}
