@@ -236,7 +236,7 @@ public final class PhotonicsClientRuntimeTest {
             return "diamond block is not a traced light";
         }
         // The registry rebuilds its list from block updates; not collected yet is not a pass.
-        return lights.totalLights() > 0 ? null : "placed diamond block was not collected";
+        return lights.isCollected(targetPosition) ? null : "placed diamond block at " + targetPosition + " was not collected";
     }
 
     /** The installed mod's version string, or null when the mod is absent. */

@@ -327,6 +327,11 @@ public final class LightRegistry implements AutoCloseable {
         return tracedLightPositions.size();
     }
 
+    /** Whether the block at this position is currently collected as a traced light. */
+    public boolean isCollected(BlockPos position) {
+        return tracedLightPositions.containsKey(position.asLong());
+    }
+
     public int lightCount() {
         return lightCount;
     }

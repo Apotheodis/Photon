@@ -48,11 +48,4 @@ Photonics is an authorized port of work by Redi2Go. Preserve the original author
 
 ## Automated Minecraft client smoke test
 
-The repository now includes a GitHub Actions workflow that launches Minecraft 26.3 with Fabric, Fabric API, Iris 1.12.3, Sodium 0.9.4,
-and the built Photonics JAR using HeadlessMC and a virtual display. The optional runtime probe creates a singleplayer world, changes a block on the
-integrated server, confirms the client receives it, and checks the LevelChunk
-update Mixin. See [MINECRAFT_RUNTIME_TESTING.md](MINECRAFT_RUNTIME_TESTING.md)
-for coverage and limitations. The CI runtime uses Mesa llvmpipe through an Xorg dummy display. Iris falls
-back to software Vulkan 1.4 because Minecraft's OpenGL GLX visual selection
-still fails. Physical GPU, hardware OpenGL, and shaderpack validation remain
-separate gates.
+CI launches the real Minecraft 26.3 Fabric client on software Vulkan in four setups: no shader mod, Iris 1.12.3 without a pack, Iris 1.12.3 with a test pack, and Vitrail 0.13.0-beta with the same pack. It checks chunk updates, the voxel self-test and the pack's light definitions, not any visual result: the lighting passes are not ported. See [docs](MINECRAFT_RUNTIME_TESTING.md).
