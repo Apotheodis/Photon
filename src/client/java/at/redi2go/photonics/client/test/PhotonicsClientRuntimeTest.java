@@ -33,10 +33,10 @@ public final class PhotonicsClientRuntimeTest {
     private static volatile int waitTicks;
     private static volatile int renderWarmupTicks;
     private static volatile boolean blockUpdateVerified;
-    private static int packWaitTicks;
     private static int worldWaitTicks;
-    private static final java.util.concurrent.atomic.AtomicBoolean probeDumped = new java.util.concurrent.atomic.AtomicBoolean(false);
-    private static final java.util.concurrent.atomic.AtomicBoolean dumped = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    /** Player ticks after which the harness is released even without a verdict. */
+    private static final int HARNESS_HOLD_LIMIT = 1200;
 
     private PhotonicsClientRuntimeTest() {
     }
@@ -50,26 +50,19 @@ public final class PhotonicsClientRuntimeTest {
         Photonics.info("Photonics client runtime probe armed; waiting for a singleplayer world.");
     }
 
+    /**
+     * Whether mc-runtime-test must not quit yet. It exits at player tick 100,
+     * which is too early to read back the GPU self-test on a software device.
+     */
+    public static boolean holdsHarness() {
+        if (!INSTALLED.get() || FINISHED.get()) return false;
+        var player = Minecraft.getInstance().player;
+        // Earlier ticks stay with the harness: it still creates the world and closes screens.
+        return player != null && player.tickCount >= 99 && player.tickCount < HARNESS_HOLD_LIMIT;
+    }
+
     private static void tick(Minecraft client) {
-        if (Boolean.parseBoolean(System.getProperty("photonics.warmOnly"))) {
-            if (client.level != null && client.player != null && renderWarmupTicks > 200) System.exit(0);
-            return;
-        }
-        if (FINISHED.get()) {
-            if (renderWarmupTicks > 1200) System.exit(3);
-            return;
-        }
-        if (renderWarmupTicks > 900 && !probeDumped.get()) {
-            probeDumped.set(true);
-            StringBuilder sb = new StringBuilder("Photonics probe watchdog: still not finished after ");
-            sb.append(renderWarmupTicks).append(" ticks, dumping all threads:\n");
-            for (Thread t : Thread.getAllStackTraces().keySet()) {
-                sb.append("  ").append(t.getName()).append(" [").append(t.getState()).append("]\n");
-                for (StackTraceElement e : t.getStackTrace()) sb.append("      ").append(e).append('\n');
-            }
-            Photonics.error(sb.toString(), new IllegalStateException(sb.toString()));
-            System.exit(4);
-        }
+        if (FINISHED.get()) return;
         if (client.level == null || client.player == null) {
             worldWaitTicks++;
             if (worldWaitTicks % 200 == 0) {
@@ -210,15 +203,6 @@ public final class PhotonicsClientRuntimeTest {
                     lifecycle.capabilities().backend(),
                     ShaderPackBridge.engine() == null ? "none" : ShaderPackBridge.engine(),
                     selfTest.detail());
-                System.exit(0);
-                Photonics.info(
-                    "Client runtime test passed: engine {}, backend {}, pack {}, GPU voxel check {}.",
-                    ShaderEngine.installed(),
-                    lifecycle.capabilities().backend(),
-                    ShaderPackBridge.engine() == null ? "none" : "via " + ShaderPackBridge.engine(),
-                    selfTest.detail()
-                );
-                client.stop();
                 return;
             }
             if (renderWarmupTicks > 600) {
@@ -241,7 +225,7 @@ public final class PhotonicsClientRuntimeTest {
     private static String packProblem(Minecraft client) {
         String expected = System.getProperty("photonics.expectPack");
         if (expected == null || expected.isEmpty()) return null;
-        if (!expected.equals(ShaderPackBridge.engine())) {
+        if (!expected.equalsIgnoreCase(ShaderPackBridge.engine())) {
             return "expected from " + expected + " but loaded by " + ShaderPackBridge.engine();
         }
         int maxLights = ShaderPackBridge.settings().maxLights();
@@ -251,13 +235,8 @@ public final class PhotonicsClientRuntimeTest {
         if (!lights.isTraced(Blocks.DIAMOND_BLOCK.defaultBlockState(), client.level)) {
             return "diamond block is not a traced light";
         }
-        // The registry rebuilds its list from block updates, so give it a moment.
-        if (lights.totalLights() > 0) {
-            packWaitTicks = 0;
-            return null;
-        }
-        packWaitTicks++;
-        return packWaitTicks > 600 ? "placed diamond block was not collected" : null;
+        // The registry rebuilds its list from block updates; not collected yet is not a pass.
+        return lights.totalLights() > 0 ? null : "placed diamond block was not collected";
     }
 
     /** The installed mod's version string, or null when the mod is absent. */
@@ -292,9 +271,7 @@ public final class PhotonicsClientRuntimeTest {
     private static void fail(Minecraft client, String message) {
         if (!FINISHED.compareAndSet(false, true)) return;
         Photonics.error("Photonics probe result: FAIL - " + message, new IllegalStateException(message));
-        System.exit(1);
-        Photonics.error("Photonics client runtime test failed: " + message, new IllegalStateException(message));
-        client.stop();
-        throw new IllegalStateException(message);
+        // In a world the harness stops the client itself; before that nothing else would.
+        if (client.player == null) client.stop();
     }
 }

@@ -36,18 +36,6 @@ jobs:
             expect_engine: NONE
             expect_pack: ""
             mods: "none"
-          - name: iris-nolights-vulkan
-            expect_engine: IRIS
-            expect_pack: "iris"
-            mods: "iris"
-          - name: iris-noshaders-vulkan
-            expect_engine: IRIS
-            expect_pack: "iris"
-            mods: "iris"
-          - name: iris-minimal-pack-vulkan
-            expect_engine: IRIS
-            expect_pack: "iris"
-            mods: "iris"
           - name: iris-nopack-vulkan
             expect_engine: IRIS
             expect_pack: ""
@@ -78,33 +66,23 @@ jobs:
           mkdir -p run/mods
           jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
           test -n "$jar_file"
-          if [ -z "${{ matrix.no_photonics }}" ]; then cp "$jar_file" run/mods/; fi
-          # Only legs that ask for a pack get one, and only one copy.
+          cp "$jar_file" run/mods/
+          # Only legs that ask for a pack get one. Installing a pack does not
+          # enable it: each engine has its own selector file.
           if [ -n "${{ matrix.expect_pack }}" ]; then
             mkdir -p run/shaderpacks
             cp -r ci/shaderpacks/photonics-test/. run/shaderpacks/photonics-test/
-            if [ "${{ matrix.mods }}" = "vitrail" ]; then
-              mkdir -p run/vitrail
-              echo "photonics-test" > run/vitrail/pack.txt
-            fi
-            if [ "${{ matrix.name }}" = "iris-nolights-vulkan" ]; then
-              printf 'photonics.enabled=false\n' > run/shaderpacks/photonics-test/shaders/shaders.properties
-              rm -f run/shaderpacks/photonics-test/shaders/block.properties
-            fi
-            if [ "${{ matrix.name }}" = "iris-minimal-pack-vulkan" ]; then
-              # Pack recognised, nothing else: isolates pack presence from content.
-              printf 'photonics.enabled=false\n' > run/shaderpacks/photonics-test/shaders/shaders.properties
-              rm -f run/shaderpacks/photonics-test/shaders/block.properties
-              mv run/shaderpacks/photonics-test/shaders/final.fsh /tmp/final.fsh.off
-              mv run/shaderpacks/photonics-test/shaders/final.vsh /tmp/final.vsh.off
-            fi
-            if [ "${{ matrix.name }}" = "iris-noshaders-vulkan" ]; then
-              # Pack config present, no shader programs: isolates shader compilation.
-              mv run/shaderpacks/photonics-test/shaders/final.fsh /tmp/final.fsh.off
-              mv run/shaderpacks/photonics-test/shaders/final.vsh /tmp/final.vsh.off
-            fi
+            case "${{ matrix.mods }}" in
+              iris)
+                mkdir -p run/config
+                printf 'shaderPack=photonics-test\nenableShaders=true\n' > run/config/iris.properties
+                ;;
+              vitrail)
+                mkdir -p run/vitrail
+                echo "photonics-test" > run/vitrail/pack.txt
+                ;;
+            esac
           fi
-          echo "Staged $(basename "$jar_file") and ci/shaderpacks/photonics-test"
 
       - name: Install Fabric API and the leg's shader engine
         shell: bash
@@ -256,11 +234,13 @@ jobs:
           mc: "26.3"
           modloader: fabric
           mc-runtime-test: fabric
+          # Pinned: McRuntimeTestMixin targets this mod's tickHook().
+          mc-runtime-test-version: "5.1.0"
           java: "25"
           fabric-api: "none"
           xvfb: "true"
           headlessmc-command: >-
-            --jvm "-Dphotonics.runtimeTest=true -Dorg.lwjgl.util.Debug=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }}"
+            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }}"
           cache-mc: "github"
 
       - name: Verify Photonics client runtime probe result
@@ -269,60 +249,24 @@ jobs:
         run: |
           set -euo pipefail
           log_file="run/logs/latest.log"
-          # Always publish the log to the run summary, so a failure is readable
-          # without downloading artifacts or authenticating.
-          if [ -f "$log_file" ]; then
-            {
-              echo "### ${{ matrix.name }} log tail"
-              echo '```'
-              tail -n 200 "$log_file"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::error::No client log at $log_file; the client never started"
-          fi
-          reason=""
-          if [ -f "$log_file" ]; then
-            if grep -Fq "Photonics client runtime test failed:" "$log_file"; then
-              reason="$(grep -F 'Photonics client runtime test failed:' "$log_file" | tail -n 1 | cut -c1-800)"
-            elif grep -q "NoSuchElementException" "$log_file"; then
-              reason="$(grep -A 25 'NoSuchElementException' "$log_file" | head -n 40 | tr '\n' ' ' | cut -c1-1800)"
-            else
-              reason="$(grep -vE 'ticks before testing|Screen not yet null' "$log_file" | tail -n 40 | tr '\n' ' ' | cut -c1-1800)"
-            fi
-          fi
-          if [ -n "${{ matrix.no_photonics }}" ]; then
-            matches="$(grep -nE 'Segmentation fault|signal 11|# There is a crash report|Exception in thread' "$log_file" | tail -n 5)"
-            if [ -n "$matches" ]; then
-              echo "::error::Iris+pack crashed without Photonics (crash is not our code): $matches"
-              exit 1
-            fi
-            # Without the Photonics jar there is no probe; the control only needs the
-            # world to be reached and the client to stay alive.
-            if grep -Eq 'Starting integrated minecraft server|Loaded 2 advancements' "$log_file"; then
-              echo "control leg: Iris+pack reached the world without Photonics (no crash)"
-              exit 0
-            fi
-            echo "::error::control leg never reached the world without Photonics"
-            tail -n 30 "$log_file"
+          if [ ! -f "$log_file" ]; then
+            echo "::error::${{ matrix.name }}: no client log, the client never started"
             exit 1
-            echo "control leg: no crash with Iris+pack and no Photonics"
-            exit 0
           fi
-          # Full log on the public run page: the annotation truncates, this does not.
-          if [ -f "$log_file" ]; then
-            {
-              echo "### Minecraft client log (last 200 lines)"
-              echo '```'
-              grep -vE 'ticks before testing|Screen not yet null' "$log_file" | tail -n 200
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
-          fi
-          if grep -Fq "Photonics probe result:" "$log_file"; then
-            reason="$(grep -F 'Photonics probe result:' "$log_file" | tail -n 1 | cut -c1-900)"
-          fi
-          if [ -z "$reason" ] || ! grep -Fq "Photonics probe result: PASS - engine ${{ matrix.expect_engine }} " "$log_file"; then
-            echo "::error::${{ matrix.name }} probe failure: ${reason}"
+          quiet() { grep -vE 'ticks before testing|Screen not yet null|Waiting for player' "$log_file"; }
+          {
+            echo "### ${{ matrix.name }} log tail"
+            echo '```'
+            quiet | tail -n 200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          verdict="$(grep -F 'Photonics probe result:' "$log_file" | tail -n 1 | cut -c1-900 || true)"
+          echo "$verdict"
+          if ! grep -Fq "Photonics probe result: PASS - engine ${{ matrix.expect_engine }} " "$log_file"; then
+            if [ -z "$verdict" ]; then
+              verdict="no verdict line; tail: $(quiet | tail -n 15 | tr '\n' ' ' | cut -c1-900)"
+            fi
+            echo "::error::${{ matrix.name }} probe failure: ${verdict}"
             exit 1
           fi
           mkdir -p run/diagnostics

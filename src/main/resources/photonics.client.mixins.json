@@ -14,7 +14,8 @@
     "VulkanCommandEncoderInvoker",
     "LevelRendererMixin",
     "VitrailBlockIdsMixin",
-    "VitrailPackChoiceMixin"
+    "VitrailPackChoiceMixin",
+    "McRuntimeTestMixin"
   ],
   "injectors": {
     "defaultRequire": 1

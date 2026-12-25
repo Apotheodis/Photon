@@ -7,7 +7,7 @@ import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
-/** Applies the mixins into Iris and Vitrail only when that mod is installed. */
+/** Applies the mixins into other mods only when that mod is installed. */
 public final class PhotonicsMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
@@ -18,6 +18,7 @@ public final class PhotonicsMixinPlugin implements IMixinConfigPlugin {
     static String requiredMod(String targetClassName) {
         if (targetClassName.startsWith("net.irisshaders.")) return "iris";
         if (targetClassName.startsWith("dev.vitrail.")) return "vitrail";
+        if (targetClassName.startsWith("me.earth.mc_runtime_test.")) return "mc_runtime_test";
         return null;
     }
 
