@@ -13,6 +13,7 @@
     "FrontendGpuDeviceAccessor",
     "VulkanCommandEncoderInvoker",
     "LevelRendererMixin",
+    "BlockShapeAccessorMixin",
     "VitrailBlockIdsMixin",
     "VitrailPackChoiceMixin",
     "McRuntimeTestMixin"

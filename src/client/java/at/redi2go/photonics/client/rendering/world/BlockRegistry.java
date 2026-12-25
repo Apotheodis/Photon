@@ -3,6 +3,8 @@ package at.redi2go.photonics.client.rendering.world;
 import at.redi2go.photonics.client.magicavoxel.VoxReader;
 import at.redi2go.photonics.client.rendering.schematics.AirEntry;
 import at.redi2go.photonics.client.rendering.schematics.Schematic;
+import at.redi2go.photonics.client.Photonics;
+import at.redi2go.photonics.client.mixin.BlockShapeAccessorMixin;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryManager;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryRegion;
 import at.redi2go.photonics.client.rendering.world.position.PBlockPos;
@@ -29,11 +31,22 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.joml.Vector3f;
+import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Client-side block-state to compiled PBlock cache. Custom VOX resources are
@@ -154,6 +167,66 @@ public final class BlockRegistry implements AutoCloseable {
             loadAndApplySchematic(state, block, Minecraft.getInstance().getResourceManager(), reloadGeneration.get());
         }
         return block;
+    }
+
+    private final Object2ObjectMap<PBlock, Schematic> voxelizedSchematics = new Object2ObjectOpenHashMap<>();
+
+    /**
+     * Fills the block's schematic from its collision shape when the port ships no
+     * voxel model for it. The result is cached per block so every chunk that uses
+     * the block reuses the same geometry.
+     */
+    public synchronized boolean voxelizeFromShape(Level level, BlockPos pos, BlockState state, PBlock block) {
+        if (block == null || closed) return false;
+        Schematic existing = block.getCompiledSchematic();
+        if (existing != null && !isEmptySchematic(existing)) return true;
+
+        Schematic cached = voxelizedSchematics.get(block);
+        if (cached != null) {
+            block.setCompiledSchematicSupplier(() -> cached);
+            return !isEmptySchematic(cached);
+        }
+
+        VoxelShape shape;
+        try {
+            shape = ((BlockShapeAccessorMixin) state.getBlock()).photonics$collisionShape(
+                state, level, pos, CollisionContext.empty()
+            );
+        } catch (RuntimeException failure) {
+            Photonics.warn("Cannot read the collision shape of {} at {}: {}", state, pos, failure.getMessage());
+            return false;
+        }
+        if (shape == null || shape.isEmpty()) return false;
+
+        int blockIndex = block.getIndex();
+        Schematic voxelized = new Schematic(16, 16, 16);
+        voxelized.reset();
+        for (AABB box : shape.toAabbs()) {
+            int x0 = Math.max(0, (int) Math.floor(box.minX * 16.0));
+            int x1 = Math.min(15, (int) Math.ceil(box.maxX * 16.0) - 1);
+            int y0 = Math.max(0, (int) Math.floor(box.minY * 16.0));
+            int y1 = Math.min(15, (int) Math.ceil(box.maxY * 16.0) - 1);
+            int z0 = Math.max(0, (int) Math.floor(box.minZ * 16.0));
+            int z1 = Math.min(15, (int) Math.ceil(box.maxZ * 16.0) - 1);
+            for (int y = y0; y <= y1; y++) {
+                for (int z = z0; z <= z1; z++) {
+                    for (int x = x0; x <= x1; x++) {
+                        voxelized.setEntry(x, y, z, blockIndex);
+                    }
+                }
+            }
+        }
+        voxelized.initialize();
+        voxelizedSchematics.put(block, voxelized);
+        block.setCompiledSchematicSupplier(() -> voxelized);
+        return !isEmptySchematic(voxelized);
+    }
+
+    private static boolean isEmptySchematic(Schematic schematic) {
+        for (int entry : schematic.getData()) {
+            if (!AirEntry.isAirEntry(entry)) return false;
+        }
+        return true;
     }
 
     public void reloadBlockModels(ResourceManager resourceManager) {

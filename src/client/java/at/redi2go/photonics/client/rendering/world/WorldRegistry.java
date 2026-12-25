@@ -160,6 +160,7 @@ public final class WorldRegistry implements AutoCloseable {
                         if (block == null) continue;
                         try {
                             blockRegistry.ensureAllocated(block);
+                            blockRegistry.voxelizeFromShape(level, worldPosition, state, block);
                             int skyBrightness = level.getBrightness(LightLayer.SKY, worldPosition);
                             pChunk.set(x, y, z, block, skyBrightness);
                             hasVoxelBlocks = true;

@@ -24,6 +24,7 @@ public final class PBlock implements MemoryOwner {
 
     private volatile Supplier<Schematic> compiledSchematicSupplier;
     private final int[] compiledSchematicData = new int[BLOCK_SIZE * BLOCK_SIZE * BLOCK_SIZE];
+    private Schematic lastSchematic;
     private boolean hasCompiledSchematic;
     private MemoryRegion blockMemory;
     private int timesUsed;
@@ -91,6 +92,7 @@ public final class PBlock implements MemoryOwner {
             if (schematic.getState() == Schematic.UNINITIALIZED) {
                 throw new IllegalStateException("Compiled block schematic must be initialized before upload");
             }
+            lastSchematic = schematic;
             int[] data = schematic.getData();
             if (data.length != compiledSchematicData.length) {
                 throw new IllegalStateException("Compiled block schematic must contain exactly 16^3 entries");
@@ -129,6 +131,13 @@ public final class PBlock implements MemoryOwner {
     public synchronized void setCompiledSchematicSupplier(Supplier<Schematic> supplier) {
         compiledSchematicSupplier = supplier;
         needsUpdate = true;
+    }
+
+    /** The last schematic that was applied, or null if only a supplier is pending. */
+    public synchronized Schematic getCompiledSchematic() {
+        if (lastSchematic != null) return lastSchematic;
+        Supplier<Schematic> supplier = compiledSchematicSupplier;
+        return supplier == null ? null : supplier.get();
     }
 
     public synchronized void setEmissionColor(Vector3f color) {
