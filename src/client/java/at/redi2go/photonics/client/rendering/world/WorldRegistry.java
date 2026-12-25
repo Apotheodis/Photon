@@ -5,6 +5,7 @@ import at.redi2go.photonics.client.render.GpuAllocator;
 import at.redi2go.photonics.client.render.IrisMemoryManager;
 import at.redi2go.photonics.client.render.VoxelChecksum;
 import at.redi2go.photonics.client.rendering.world.buffer.MemoryRegion;
+import at.redi2go.photonics.client.rendering.world.buffer.SectionGridOwner;
 import at.redi2go.photonics.client.rendering.world.position.PBlockPos;
 import at.redi2go.photonics.client.rendering.world.position.PChunkPos;
 import java.nio.ByteOrder;
@@ -48,6 +49,13 @@ public final class WorldRegistry implements AutoCloseable {
     private final BlockRegistry blockRegistry;
     private final LightRegistry lightRegistry;
     private final IrisMemoryManager chunkMemoryManager;
+    /** Section lookup: chunk coordinate to its word offset in the chunk table. */
+    private final IrisMemoryManager sectionGridManager;
+    private final SectionGridOwner sectionGrid;
+    private static final int SECTION_GRID_WIDTH = 64;
+    private static final int SECTION_GRID_HEIGHT = 64;
+    private static final int SECTION_GRID_DEPTH = 64;
+
     private final int maxChunks;
     private final Map<PChunkPos, PChunk> chunks = new LinkedHashMap<>();
 
@@ -75,6 +83,16 @@ public final class WorldRegistry implements AutoCloseable {
         this.chunkMemoryManager = allocator.createMemoryManager(
             "photonics:chunk_table",
             Math.multiplyExact(maxChunks, PChunk.VOXEL_COUNT * Integer.BYTES)
+        );
+        this.sectionGridManager = allocator.createMemoryManager(
+            "photonics:section_grid",
+            SECTION_GRID_WIDTH * SECTION_GRID_HEIGHT * SECTION_GRID_DEPTH * Integer.BYTES
+        );
+        this.sectionGrid = new SectionGridOwner(
+            sectionGridManager.memory(),
+            SECTION_GRID_WIDTH,
+            SECTION_GRID_HEIGHT,
+            SECTION_GRID_DEPTH
         );
     }
 
@@ -292,8 +310,10 @@ public final class WorldRegistry implements AutoCloseable {
             previousOffset,
             this::isChunkEmpty
         );
+        rebuildSectionGrid();
         blockRegistry.upload();
         chunkMemoryManager.upload();
+        sectionGrid.update(chunkMemoryManager.memory());
         lightRegistry.upload();
     }
 
@@ -365,6 +385,31 @@ public final class WorldRegistry implements AutoCloseable {
 
     public synchronized Map<PChunkPos, PChunk> getChunks() {
         return Map.copyOf(chunks);
+    }
+
+    private void rebuildSectionGrid() {
+        for (int y = 0; y < SECTION_GRID_HEIGHT; y++) {
+            for (int x = 0; x < SECTION_GRID_WIDTH; x++) {
+                for (int z = 0; z < SECTION_GRID_DEPTH; z++) sectionGrid.set(x, y, z, 0);
+            }
+        }
+        for (Map.Entry<PChunkPos, PChunk> entry : chunks.entrySet()) {
+            PChunkPos pos = entry.getKey();
+            int cx = pos.x + SECTION_GRID_WIDTH / 2;
+            int cy = pos.y + SECTION_GRID_HEIGHT / 2;
+            int cz = pos.z + SECTION_GRID_DEPTH / 2;
+            if (cx < 0 || cy < 0 || cz < 0 || cx >= SECTION_GRID_WIDTH
+                || cy >= SECTION_GRID_HEIGHT || cz >= SECTION_GRID_DEPTH) continue;
+            MemoryRegion region = entry.getValue().getMemory();
+            if (region == null) continue;
+            sectionGrid.set(cx, cy, cz, (int) (region.begin / Integer.BYTES));
+        }
+        sectionGrid.update(chunkMemoryManager.memory());
+    }
+
+    /** Section lookup grid: one word per chunk cell, zero when the cell is empty. */
+    public IrisMemoryManager sectionGridManager() {
+        return sectionGridManager;
     }
 
     public IrisMemoryManager chunkMemoryManager() {
