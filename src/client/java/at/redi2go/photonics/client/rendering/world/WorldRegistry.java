@@ -313,7 +313,6 @@ public final class WorldRegistry implements AutoCloseable {
         rebuildSectionGrid();
         blockRegistry.upload();
         chunkMemoryManager.upload();
-        sectionGrid.update(chunkMemoryManager.memory());
         lightRegistry.upload();
     }
 
@@ -452,6 +451,7 @@ public final class WorldRegistry implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        sectionGrid.free(sectionGridManager.memory());
         if (closed) return;
         clearWorld();
         closed = true;
