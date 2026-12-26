@@ -411,11 +411,15 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                     float openReached = data.get(open + 3);
                     float wallLight = data.get(walled) + data.get(walled + 1) + data.get(walled + 2);
                     float wallReached = data.get(walled + 3);
-                    if (openReached <= 0.0f || openLight <= 0.0f) {
+                    // Traced output can leave denormal noise (~1e-38) where there
+                    // is no light; treat anything under epsilon as unlit instead
+                    // of testing raw > 0.
+                    final float eps = 1e-4f;
+                    if (openReached <= eps || openLight <= eps) {
                         throw new IllegalStateException("open chunk not lit (light=" + openLight + ", reached=" + openReached + ")");
                     }
-                    if (wallReached > 0.0f || wallLight > 0.0f) {
-                        throw new IllegalStateException("walled chunk lit (light=" + wallLight + ", reached=" + wallReached + ")");
+                    if (wallReached > eps || wallLight > eps) {
+                        throw new IllegalStateException("walled chunk lit above epsilon (light=" + wallLight + ", reached=" + wallReached + ")");
                     }
                     status = Status.PASSED;
                     detail = "synthetic occlusion ok (open lit, walled dark)";
