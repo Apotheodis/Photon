@@ -7,6 +7,7 @@ import at.redi2go.photonics.client.render.vulkan.VulkanContext;
 import at.redi2go.photonics.client.render.vulkan.VulkanGpuAllocator;
 import at.redi2go.photonics.client.render.vulkan.VulkanVoxelSelfTest;
 import at.redi2go.photonics.client.render.vulkan.VulkanTracedLightPass;
+import at.redi2go.photonics.client.render.vulkan.VulkanFullscreenComposite;
 import at.redi2go.photonics.client.rendering.world.BlockRegistry;
 import at.redi2go.photonics.client.rendering.world.LightBinningSettings;
 import at.redi2go.photonics.client.rendering.world.LightRegistry;
@@ -37,6 +38,7 @@ public final class PhotonicsRenderer {
     private static GpuAllocator allocator;
     private static VulkanVoxelSelfTest selfTest;
     private static VulkanTracedLightPass tracedLightPass;
+    private static VulkanFullscreenComposite composite;
     private static LightRegistry lightRegistry;
     private static BlockRegistry blockRegistry;
     private static WorldRegistry worldRegistry;
@@ -59,6 +61,19 @@ public final class PhotonicsRenderer {
             Photonics.error("Photonics GPU work failed; disabling it for this world", failure);
             LIFECYCLE.fail(failure);
             forgetResources();
+        }
+    }
+
+    /** Tail of every level render, after the world is drawn. Blends the traced light. */
+    public static void onLevelRenderComposite() {
+        if (composite == null || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) return;
+        if (tracedLightPass == null || tracedLightPass.dispatches() == 0) return;
+        try {
+            composite.draw();
+        } catch (RuntimeException failure) {
+            Photonics.error("Photonics composite failed; disabling it for this world", failure);
+            composite.close();
+            composite = null;
         }
     }
 
@@ -136,6 +151,7 @@ public final class PhotonicsRenderer {
             ));
             if (vulkan) selfTest = LIFECYCLE.own(new VulkanVoxelSelfTest());
             if (vulkan) tracedLightPass = LIFECYCLE.own(new VulkanTracedLightPass());
+            if (vulkan) composite = LIFECYCLE.own(new VulkanFullscreenComposite());
 
             Photonics.info(
                 "{} backend (shader engine: {}) passed Photonics GPU capability checks; registry generation {} is initialized "
@@ -199,6 +215,7 @@ public final class PhotonicsRenderer {
         allocator = null;
         selfTest = null;
         tracedLightPass = null;
+        composite = null;
         lightRegistry = null;
         blockRegistry = null;
         worldRegistry = null;
