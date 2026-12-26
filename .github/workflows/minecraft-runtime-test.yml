@@ -13,11 +13,36 @@ on:
     branches: [feature/vitrail-iris-vulkan-compat]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.2"
+      - name: Build Photonics
+        run: gradle --no-daemon build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photonics-jar
+          path: build/libs/*.jar
+          if-no-files-found: error
+
   client-runtime:
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -55,20 +80,18 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - name: Set up Gradle 9.8.2
-        uses: gradle/actions/setup-gradle@v4
+      - name: Download Photonics jar
+        uses: actions/download-artifact@v4
         with:
-          gradle-version: "9.8.2"
-
-      - name: Build Photonics
-        run: gradle --no-daemon clean build
+          name: photonics-jar
+          path: jar
 
       - name: Stage Photonics and the test shader pack
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p run/mods
-          jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
+          jar_file="$(find jar -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' | head -n 1)"
           test -n "$jar_file"
           cp "$jar_file" run/mods/
           # Only legs that ask for a pack get one. Installing a pack does not
