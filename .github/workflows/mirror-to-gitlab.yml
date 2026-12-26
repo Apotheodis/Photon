@@ -1,0 +1,41 @@
+name: mirror-to-gitlab
+
+# GitHub is the primary. This job mirrors every branch and tag to the GitLab
+# monorepo as a backup, so a GitHub suspension never loses the work.
+# Requires a repository secret named GITLAB_MIRROR_TOKEN (GitLab PAT, scope write_api).
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  workflow_dispatch:
+
+jobs:
+  mirror:
+    if: github.repository == 'Apotheodis/Photonics-26.3'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to GitLab
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_MIRROR_TOKEN }}
+        run: |
+          set -euo pipefail
+          git remote add gitlab-mirror "https://oauth2:${GITLAB_TOKEN}@gitlab.com/leonardo.devrkart/photonics-ports.git"
+          refs=()
+          for b in $(git for-each-ref --format='%(refname:short)' refs/heads/); do
+            # The monorepo owns its integration main; the backup mirror gets
+            # everything else plus tags.
+            if [ "$b" = "main" ]; then continue; fi
+            refs+=("refs/heads/${b}:refs/heads/${b}")
+          done
+          for t in $(git for-each-ref --format='%(refname:short)' refs/tags/); do
+            refs+=("refs/tags/${t}:refs/tags/${t}")
+          done
+          if [ ${#refs[@]} -gt 0 ]; then
+            git push --force gitlab-mirror "${refs[@]}"
+          fi
+          git push --force gitlab-mirror --tags || true
