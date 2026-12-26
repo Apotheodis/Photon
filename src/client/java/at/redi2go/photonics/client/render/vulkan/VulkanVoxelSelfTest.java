@@ -181,19 +181,8 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                 // what would catch a block/chunk mapping regression.
                 // Slot 0 is a dummy so the "offset 0 means empty" sentinel is free;
                 // chunk 0 sits at slot 1, chunk 1 at slot 2.
-                int[] syntheticChunkTable = new int[3 * PChunk.VOXEL_COUNT];
-                for (int y = 0; y < 16; y++) {
-                    for (int z = 0; z < 16; z++) {
-                        // local x = 4 in chunk 1 is world x = 20, between its
-                        // center (24) and the light (2).
-                        syntheticChunkTable[2 * PChunk.VOXEL_COUNT + (y * 16 + 4) * 16 + z] = -1;
-                    }
-                }
-                int[] syntheticGrid = new int[SECTION_GRID_CELLS];
-                // chunk (0,0,0) -> grid (32,32,32) -> slot 1; chunk (1,0,0) ->
-                // grid (33,32,32) -> slot 2.
-                syntheticGrid[(32 * 64 + 32) * 64 + 32] = PChunk.VOXEL_COUNT;
-                syntheticGrid[(32 * 64 + 33) * 64 + 32] = 2 * PChunk.VOXEL_COUNT;
+                int[] syntheticChunkTable = SyntheticOcclusion.chunkTable();
+                int[] syntheticGrid = SyntheticOcclusion.grid();
 
                 try (
                     VulkanStorageBuffer syntheticChunkTableBuffer = VulkanStorageBuffer.create(
@@ -218,7 +207,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                     try {
                         syntheticChunkBytes.asIntBuffer().put(syntheticChunkTable);
                         syntheticGridBytes.asIntBuffer().put(syntheticGrid);
-                        syntheticLight.asFloatBuffer().put(new float[] {2.0F, 8.0F, 8.0F, 200.0F});
+                        syntheticLight.asFloatBuffer().put(SyntheticOcclusion.light());
                         encoder.writeToBuffer(syntheticChunkTableBuffer.slice(), syntheticChunkBytes);
                         encoder.writeToBuffer(syntheticGridBuffer.slice(), syntheticGridBytes);
                         encoder.writeToBuffer(syntheticLightsBuffer.slice(), syntheticLight);
@@ -348,8 +337,8 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                 // Grid index (x,y,z) = (y*64 + x)*64 + z. Chunk (0,0,0) is cell
                 // (32,32,32), chunk (1,0,0) is cell (33,32,32). Each vec4 is
                 // rgb = light, a = lights reached.
-                int open = ((32 * 64 + 32) * 64 + 32) * 4;
-                int walled = ((32 * 64 + 33) * 64 + 32) * 4;
+                int open = SyntheticOcclusion.cellIndex(SyntheticOcclusion.CELL0_X, SyntheticOcclusion.CELL0_Y, SyntheticOcclusion.CELL0_Z) * 4;
+                int walled = SyntheticOcclusion.cellIndex(SyntheticOcclusion.CELL1_X, SyntheticOcclusion.CELL1_Y, SyntheticOcclusion.CELL1_Z) * 4;
                 float openLight = data.get(open) + data.get(open + 1) + data.get(open + 2);
                 float openReached = data.get(open + 3);
                 float wallLight = data.get(walled) + data.get(walled + 1) + data.get(walled + 2);
