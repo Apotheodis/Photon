@@ -53,9 +53,14 @@ public final class PhotonicsRenderer {
         if (vulkan || !ShaderEngine.installed().hasIris()) onPipelineBegin();
         if (selfTest == null || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) return;
         try {
-            selfTest.dispatchWhenReady(worldRegistry);
-            if (tracedLightPass != null && selfTest.status() == VulkanVoxelSelfTest.Status.PASSED) {
-                tracedLightPass.dispatch(worldRegistry, lightRegistry);
+            if (Boolean.getBoolean("photonics.smoke")) {
+                selfTest.requestSmoke();
+                selfTest.runSmokeIfRequested();
+            } else {
+                selfTest.dispatchWhenReady(worldRegistry);
+                if (tracedLightPass != null && selfTest.status() == VulkanVoxelSelfTest.Status.PASSED) {
+                    tracedLightPass.dispatch(worldRegistry, lightRegistry);
+                }
             }
         } catch (RuntimeException failure) {
             Photonics.error("Photonics GPU work failed; disabling it for this world", failure);

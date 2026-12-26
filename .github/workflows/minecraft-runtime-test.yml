@@ -40,6 +40,10 @@ jobs:
             expect_engine: IRIS
             expect_pack: ""
             mods: "iris"
+          - name: smoke
+            expect_engine: IRIS
+            expect_pack: ""
+            mods: "iris"
     name: ${{ matrix.name }}
     steps:
       - name: Check out repository
@@ -240,7 +244,7 @@ jobs:
           fabric-api: "none"
           xvfb: "true"
           headlessmc-command: >-
-            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }}"
+            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}"
           cache-mc: "github"
 
       - name: Verify Photonics client runtime probe result
@@ -260,6 +264,15 @@ jobs:
             quiet | tail -n 200
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          verdict="$(grep -F 'Photonics smoke:' "$log_file" | tail -n 1 | cut -c1-900 || true)"
+          if [ "${{ matrix.name }}" = "smoke" ]; then
+            if ! grep -Fq "Photonics smoke: PASS" "$log_file"; then
+              echo "::error::smoke leg no PASS verdict: ${verdict:-none}"
+              exit 1
+            fi
+            echo "smoke OK: $verdict"
+            exit 0
+          fi
           verdict="$(grep -F 'Photonics probe result:' "$log_file" | tail -n 1 | cut -c1-900 || true)"
           echo "$verdict"
           if ! grep -Fq "Photonics probe result: PASS - engine ${{ matrix.expect_engine }} " "$log_file"; then

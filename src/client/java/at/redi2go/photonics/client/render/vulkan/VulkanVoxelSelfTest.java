@@ -30,6 +30,8 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
     private Status status = Status.WAITING;
     private String detail = "no fully uploaded voxel sections yet";
     private boolean closed;
+    private boolean smokeRequested;
+    private boolean smokeDone;
 
     /** Call outside any render pass. Does nothing until all queued sections are uploaded. */
     public void dispatchWhenReady(WorldRegistry world) {
@@ -354,6 +356,78 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                     fail("Synthetic occlusion: the chunk behind the wall is lit, so occlusion is broken");
                 }
             }
+        }
+    }
+
+    /** World-free occlusion A/B. Runs once, outside a render pass, and prints its own verdict. */
+    public void requestSmoke() {
+        smokeRequested = true;
+    }
+
+    public boolean runSmokeIfRequested() {
+        if (smokeDone || closed || !smokeRequested) return false;
+        if (VulkanContext.isInRenderPass()) return false;
+        smokeDone = true;
+        try {
+            int[] table = SyntheticOcclusion.chunkTable();
+            int[] grid = SyntheticOcclusion.grid();
+            float[] light = SyntheticOcclusion.light();
+            try (
+                VulkanStorageBuffer tableBuf = VulkanStorageBuffer.create("photonics:smoke_chunks", table.length * Integer.BYTES);
+                VulkanStorageBuffer gridBuf = VulkanStorageBuffer.create("photonics:smoke_grid", grid.length * Integer.BYTES);
+                VulkanStorageBuffer lightBuf = VulkanStorageBuffer.create("photonics:smoke_lights", 4 * Float.BYTES);
+                VulkanStorageBuffer out = VulkanStorageBuffer.create("photonics:smoke_out", SyntheticOcclusion.CELLS * 16);
+                VulkanComputePipeline pipeline = new VulkanComputePipeline("traced_light.comp", tracedLightSource(), 4);
+                GpuBuffer readback = RenderSystem.getDevice().createBuffer(
+                    () -> "photonics:smoke_readback",
+                    GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+                    SyntheticOcclusion.CELLS * 16
+                )
+            ) {
+                var encoder = RenderSystem.getDevice().createCommandEncoder();
+                var tableBytes = MemoryUtil.memAlloc(table.length * Integer.BYTES);
+                var gridBytes = MemoryUtil.memAlloc(grid.length * Integer.BYTES);
+                var lightBytes = MemoryUtil.memAlloc(4 * Float.BYTES);
+                try {
+                    tableBytes.asIntBuffer().put(table);
+                    gridBytes.asIntBuffer().put(grid);
+                    lightBytes.asFloatBuffer().put(light);
+                    encoder.writeToBuffer(tableBuf.slice(), tableBytes);
+                    encoder.writeToBuffer(gridBuf.slice(), gridBytes);
+                    encoder.writeToBuffer(lightBuf.slice(), lightBytes);
+                    encoder.writeToBuffer(out.slice(), lightBytes);
+                    pipeline.dispatch(SyntheticOcclusion.CELLS / 64 + 1, 1, 1, tableBuf, gridBuf, lightBuf, out);
+                    encoder.copyToBuffer(out.slice(), readback.slice());
+                } finally {
+                    MemoryUtil.memFree(tableBytes);
+                    MemoryUtil.memFree(gridBytes);
+                    MemoryUtil.memFree(lightBytes);
+                }
+                try (var view = readback.map(true, false)) {
+                    var data = view.data().order(ByteOrder.nativeOrder()).asFloatBuffer();
+                    int open = SyntheticOcclusion.cellIndex(32, 32, 32) * 4;
+                    int walled = SyntheticOcclusion.cellIndex(33, 32, 32) * 4;
+                    float openLight = data.get(open) + data.get(open + 1) + data.get(open + 2);
+                    float openReached = data.get(open + 3);
+                    float wallLight = data.get(walled) + data.get(walled + 1) + data.get(walled + 2);
+                    float wallReached = data.get(walled + 3);
+                    if (openReached <= 0.0f || openLight <= 0.0f) {
+                        throw new IllegalStateException("open chunk not lit (light=" + openLight + ", reached=" + openReached + ")");
+                    }
+                    if (wallReached > 0.0f || wallLight > 0.0f) {
+                        throw new IllegalStateException("walled chunk lit (light=" + wallLight + ", reached=" + wallReached + ")");
+                    }
+                    status = Status.PASSED;
+                    detail = "synthetic occlusion ok (open lit, walled dark)";
+                    Photonics.info("Photonics smoke: PASS - {} (open={} walled={})", detail, openLight, wallLight);
+                }
+            }
+            return true;
+        } catch (RuntimeException | Error e) {
+            status = Status.FAILED;
+            detail = "smoke: " + e;
+            Photonics.warn("Photonics smoke: FAIL - {}", e.toString());
+            return true;
         }
     }
 
