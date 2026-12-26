@@ -5,7 +5,7 @@ layout(local_size_x = 64) in;
 
 layout(std430, set = 0, binding = 0) readonly buffer ChunkTable { uint voxels[]; };
 layout(std430, set = 0, binding = 1) readonly buffer LiveSections { uint sectionStart[]; };
-layout(std430, set = 0, binding = 2) buffer VoxelChecksumOut { uint data[2]; };
+layout(std430, set = 0, binding = 2) buffer Result { uint occupied; uint hash; };
 
 void main() {
     uint start = sectionStart[gl_WorkGroupID.x];
@@ -17,6 +17,6 @@ void main() {
         localOccupied++;
         localHash += voxel * (2u * i + 1u);
     }
-    atomicAdd(VoxelChecksumOut.data[0], localOccupied);
-    atomicAdd(VoxelChecksumOut.data[1], localHash);
+    atomicAdd(occupied, localOccupied);
+    atomicAdd(hash, localHash);
 }

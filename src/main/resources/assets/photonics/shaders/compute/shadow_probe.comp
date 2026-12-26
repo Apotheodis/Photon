@@ -8,7 +8,7 @@ layout(local_size_x = 64) in;
 layout(std430, set = 0, binding = 0) readonly buffer ChunkTable { uint voxels[]; };
 layout(std430, set = 0, binding = 1) readonly buffer SectionGrid { uint sections[]; };
 layout(std430, set = 0, binding = 2) readonly buffer Lights { vec4 lights[]; }; // xyz position, w radius
-layout(std430, set = 0, binding = 3) buffer ProbeResult { uint data[2]; };
+layout(std430, set = 0, binding = 3) buffer ProbeResult { uint visible; uint occluded; };
 
 const uint GRID_WIDTH = 64u;
 const uint GRID_HEIGHT = 64u;
@@ -52,6 +52,6 @@ void main() {
     uint start = sectionAt(origin);
     if (start == 0u) return;
 
-    if (hitsSolid(start, origin, dir, light.w)) atomicAdd(ProbeResult.data[1], 1u);
-    else atomicAdd(ProbeResult.data[0], 1u);
+    if (hitsSolid(start, origin, dir, light.w)) atomicAdd(occluded, 1u);
+    else atomicAdd(visible, 1u);
 }
