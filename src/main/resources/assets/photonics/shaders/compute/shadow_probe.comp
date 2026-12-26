@@ -16,8 +16,10 @@ const uint GRID_DEPTH = 64u;
 const uint SECTION_VOXELS = 4096u;
 const uint STEPS = 64u;
 
+// Block positions must be converted to chunk coordinates (divide by 16) before
+// the grid offset; WorldRegistry maps chunk (x,y,z) to grid index (x+32, y+32, z+32).
 uint sectionAt(vec3 blockPos) {
-    ivec3 c = ivec3(floor(blockPos));
+    ivec3 c = ivec3(floor(blockPos)) / 16;
     int cx = c.x + int(GRID_WIDTH / 2u);
     int cy = c.y + int(GRID_HEIGHT / 2u);
     int cz = c.z + int(GRID_DEPTH / 2u);

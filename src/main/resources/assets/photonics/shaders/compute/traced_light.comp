@@ -25,14 +25,29 @@ uint sectionAt(ivec3 c) {
     return sections[(c.y * int(GRID_WIDTH) + c.x) * int(GRID_DEPTH) + c.z];
 }
 
-bool hitsSolid(uint start, vec3 origin, vec3 dir, float maxDist) {
+// Marches in world block coordinates and re-derives the section at every step,
+// so a wall in a neighbouring section occludes correctly. The section base is
+// (gridIndex - 32) * 16, matching WorldRegistry's chunk-to-grid mapping.
+uint sectionStartAt(vec3 blockPos) {
+    ivec3 chunk = ivec3(floor(blockPos)) / 16;
+    int cx = chunk.x + int(GRID_WIDTH / 2u);
+    int cy = chunk.y + int(GRID_HEIGHT / 2u);
+    int cz = chunk.z + int(GRID_DEPTH / 2u);
+    if (cx < 0 || cy < 0 || cz < 0 || cx >= int(GRID_WIDTH)
+        || cy >= int(GRID_HEIGHT) || cz >= int(GRID_DEPTH)) return 0u;
+    return sections[(cy * int(GRID_WIDTH) + cx) * int(GRID_DEPTH) + cz];
+}
+
+bool hitsSolid(vec3 origin, vec3 dir, float maxDist) {
     for (uint step = 0u; step < STEPS; step++) {
         float t = float(step) / float(STEPS) * maxDist;
         vec3 p = origin + dir * t;
-        ivec3 b = ivec3(floor(p));
-        if (b.x < 0 || b.y < 0 || b.z < 0 || b.x > 15 || b.y > 15 || b.z > 15) continue;
+        ivec3 chunk = ivec3(floor(p)) / 16;
+        ivec3 local = ivec3(floor(p)) - chunk * 16;
+        uint start = sectionStartAt(p);
+        if (start == 0u) continue;
         // Air entries are >= 0 and solid block data is negative (AirEntry.isAirEntry).
-        if (int(voxels[start + (b.y * 16u + b.x) * 16u + b.z]) < 0) return true;
+        if (int(voxels[start + (local.y * 16u + local.x) * 16u + local.z]) < 0) return true;
     }
     return false;
 }
@@ -64,7 +79,7 @@ void main() {
         vec3 toLight = light.xyz - center;
         float dist = length(toLight);
         if (dist > light.w || dist < 0.001) continue;
-        if (hitsSolid(start, center, toLight / dist, dist)) continue;
+        if (hitsSolid(center, toLight / dist, dist)) continue;
         accumulated += light.xyz * (light.w / (dist * dist + 1.0));
         reached++;
     }
