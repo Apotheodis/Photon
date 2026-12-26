@@ -23,6 +23,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
     private static final String SHADER = "/assets/photonics/shaders/compute/voxel_checksum.comp";
     private static final String GRID_PROBE_SHADER = "/assets/photonics/shaders/compute/section_grid_probe.comp";
     private static final String SHADOW_PROBE_SHADER = "/assets/photonics/shaders/compute/shadow_probe.comp";
+    private static final String TRACED_LIGHT_SHADER = "/assets/photonics/shaders/compute/traced_light.comp";
     private static final int RESULT_BYTES = 2 * Integer.BYTES;
 
     private Status status = Status.WAITING;
@@ -57,6 +58,11 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             () -> "photonics:self_test_shadow_readback",
             GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
             RESULT_BYTES
+        );
+        GpuBuffer tracedReadback = RenderSystem.getDevice().createBuffer(
+            () -> "photonics:self_test_traced_readback",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+            SECTION_GRID_CELLS * 16
         );
         try (
             VulkanStorageBuffer live = VulkanStorageBuffer.create(
@@ -162,9 +168,28 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                     grid, lights, shadowResult
                 );
                 encoder.copyToBuffer(shadowResult.slice(), shadowReadback.slice());
+
+                // Third pass: run the real traced-light shader over the grid and
+                // read back the per-section light. The total must be non-zero and
+                // the light count must be non-zero, which proves the pass consumes
+                // the grid and the light buffer and writes a result.
+                try (VulkanStorageBuffer sectionLight = VulkanStorageBuffer.create(
+                    "photonics:self_test_traced_light", SECTION_GRID_CELLS * 16
+                );
+                     VulkanComputePipeline tracedPipeline = new VulkanComputePipeline(
+                         "traced_light.comp", tracedLightSource(), 4
+                     )) {
+                    tracedPipeline.dispatch(
+                        SECTION_GRID_CELLS / 64 + 1, 1, 1,
+                        (VulkanGpuBuffer) world.chunkMemoryManager().buffer(),
+                        grid, lights, sectionLight
+                    );
+                    encoder.copyToBuffer(sectionLight.slice(), tracedReadback.slice());
+                }
             }
             RenderSystem.queueFencedTask(() -> finishGridProbe(gridReadback, checksumOccupied));
             RenderSystem.queueFencedTask(() -> finishShadowProbe(shadowReadback));
+            RenderSystem.queueFencedTask(() -> finishTracedLight(tracedReadback));
         } catch (RuntimeException | Error failure) {
             readback.close();
             gridReadback.close();
@@ -237,6 +262,30 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
         }
     }
 
+    private void finishTracedLight(GpuBuffer readback) {
+        try (readback) {
+            long totalLight = 0L;
+            long sectionsLit = 0L;
+            try (var view = readback.map(true, false)) {
+                var data = view.data().order(ByteOrder.nativeOrder()).asFloatBuffer();
+                for (int i = 0; i < SECTION_GRID_CELLS; i++) {
+                    int base = i * 4;
+                    float r = data.get(base), g = data.get(base + 1), b = data.get(base + 2);
+                    float reached = data.get(base + 3);
+                    totalLight += Math.abs(r) + Math.abs(g) + Math.abs(b);
+                    if (reached > 0.0f && (r != 0.0f || g != 0.0f || b != 0.0f)) sectionsLit++;
+                }
+            }
+            Photonics.info(
+                "Traced-light probe: {} sections, {} lit, total accumulated light {}.",
+                SECTION_GRID_CELLS, sectionsLit, totalLight
+            );
+            if (sectionsLit == 0) {
+                fail("Traced-light pass wrote no lit section: it does not consume the grid or the light buffer");
+            }
+        }
+    }
+
     private void fail(String reason) {
         status = Status.FAILED;
         detail = reason;
@@ -257,6 +306,15 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
     private static String gridProbeSource() {
         try (InputStream stream = VulkanVoxelSelfTest.class.getResourceAsStream(GRID_PROBE_SHADER)) {
             if (stream == null) throw new IllegalStateException("Missing shader " + GRID_PROBE_SHADER);
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private static String tracedLightSource() {
+        try (InputStream stream = VulkanVoxelSelfTest.class.getResourceAsStream(TRACED_LIGHT_SHADER)) {
+            if (stream == null) throw new IllegalStateException("Missing shader " + TRACED_LIGHT_SHADER);
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
