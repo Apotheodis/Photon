@@ -194,7 +194,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                         "photonics:self_test_synthetic_grid", syntheticGrid.length * Integer.BYTES
                     );
                     VulkanStorageBuffer syntheticLightsBuffer = VulkanStorageBuffer.create(
-                        "photonics:self_test_synthetic_lights", 4 * Float.BYTES
+                        "photonics:self_test_synthetic_lights", 20 * Float.BYTES
                     );
                     VulkanStorageBuffer syntheticSectionLight = VulkanStorageBuffer.create(
                         "photonics:self_test_synthetic_light", SECTION_GRID_CELLS * 16
@@ -205,11 +205,11 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                 ) {
                     var syntheticChunkBytes = MemoryUtil.memAlloc(syntheticChunkTable.length * Integer.BYTES);
                     var syntheticGridBytes = MemoryUtil.memAlloc(syntheticGrid.length * Integer.BYTES);
-                    var syntheticLight = MemoryUtil.memAlloc(4 * Float.BYTES);
+                    var syntheticLight = MemoryUtil.memAlloc(20 * Float.BYTES);
                     try {
                         syntheticChunkBytes.asIntBuffer().put(syntheticChunkTable);
                         syntheticGridBytes.asIntBuffer().put(syntheticGrid);
-                        syntheticLight.asFloatBuffer().put(SyntheticOcclusion.light());
+                        float[] sl20 = new float[20]; float[] sl = SyntheticOcclusion.light(); sl20[0]=sl[0]; sl20[1]=sl[1]; sl20[2]=sl[2]; sl20[3]=sl[3]; syntheticLight.asFloatBuffer().put(sl20);
                         encoder.writeToBuffer(syntheticChunkTableBuffer.slice(), syntheticChunkBytes);
                         encoder.writeToBuffer(syntheticGridBuffer.slice(), syntheticGridBytes);
                         encoder.writeToBuffer(syntheticLightsBuffer.slice(), syntheticLight);
@@ -375,7 +375,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             try (
                 VulkanStorageBuffer tableBuf = VulkanStorageBuffer.create("photonics:smoke_chunks", table.length * Integer.BYTES);
                 VulkanStorageBuffer gridBuf = VulkanStorageBuffer.create("photonics:smoke_grid", grid.length * Integer.BYTES);
-                VulkanStorageBuffer lightBuf = VulkanStorageBuffer.create("photonics:smoke_lights", 4 * Float.BYTES);
+                VulkanStorageBuffer lightBuf = VulkanStorageBuffer.create("photonics:smoke_lights", 20 * Float.BYTES);
                 VulkanStorageBuffer out = VulkanStorageBuffer.create("photonics:smoke_out", SyntheticOcclusion.CELLS * 16);
                 VulkanComputePipeline pipeline = new VulkanComputePipeline("traced_light.comp", tracedLightSource(), 4);
                 GpuBuffer readback = RenderSystem.getDevice().createBuffer(
@@ -387,11 +387,11 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                 var encoder = RenderSystem.getDevice().createCommandEncoder();
                 var tableBytes = MemoryUtil.memAlloc(table.length * Integer.BYTES);
                 var gridBytes = MemoryUtil.memAlloc(grid.length * Integer.BYTES);
-                var lightBytes = MemoryUtil.memAlloc(4 * Float.BYTES);
+                var lightBytes = MemoryUtil.memAlloc(20 * Float.BYTES);
                 try {
                     tableBytes.asIntBuffer().put(table);
                     gridBytes.asIntBuffer().put(grid);
-                    lightBytes.asFloatBuffer().put(light);
+                    float[] l20 = new float[20]; l20[0]=light[0]; l20[1]=light[1]; l20[2]=light[2]; l20[3]=light[3]; lightBytes.asFloatBuffer().put(l20);
                     encoder.writeToBuffer(tableBuf.slice(), tableBytes);
                     encoder.writeToBuffer(gridBuf.slice(), gridBytes);
                     encoder.writeToBuffer(lightBuf.slice(), lightBytes);
