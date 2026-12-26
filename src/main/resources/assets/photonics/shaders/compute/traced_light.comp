@@ -79,8 +79,10 @@ void main() {
     if (index >= GRID_WIDTH * GRID_HEIGHT * GRID_DEPTH) return;
 
     uint z = index % GRID_DEPTH;
-    uint y = (index / GRID_DEPTH) % GRID_HEIGHT;
-    uint x = index / (GRID_DEPTH * GRID_HEIGHT);
+    // Y-slowest, matching SectionGridOwner.grid[(y*width+x)*depth+z] and
+    // sectionStartAt's sections[(cy*64+cx)*64+cz]. Was x-slowest, which swapped x/y.
+    uint x = (index / GRID_DEPTH) % GRID_WIDTH;
+    uint y = index / (GRID_DEPTH * GRID_WIDTH);
 
     uint start = sections[index];
     if (start == 0u) {
