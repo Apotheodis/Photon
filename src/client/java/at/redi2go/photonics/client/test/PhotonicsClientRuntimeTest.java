@@ -36,7 +36,7 @@ public final class PhotonicsClientRuntimeTest {
     private static int worldWaitTicks;
 
     /** Player ticks after which the harness is released even without a verdict. */
-    private static final int HARNESS_HOLD_LIMIT = 1200;
+    private static final int HARNESS_HOLD_LIMIT = 900;
 
     private PhotonicsClientRuntimeTest() {
     }
@@ -205,7 +205,7 @@ public final class PhotonicsClientRuntimeTest {
                     selfTest.detail());
                 return;
             }
-            if (renderWarmupTicks > 600) {
+            if (renderWarmupTicks > 500) {
                 fail(client, "Timed out: GPU self-test " + selfTest.status() + " (" + selfTest.detail()
                     + "), shader pack " + (packProblem == null ? "ok" : packProblem));
             }

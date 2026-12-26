@@ -1,17 +1,9 @@
 name: Minecraft 26.3 client runtime test
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "build.gradle"
-      - "gradle.properties"
-      - "ci/**"
-      - ".github/workflows/minecraft-runtime-test.yml"
-  push:
-    branches: [feature/vitrail-iris-vulkan-compat]
   workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -62,10 +54,6 @@ jobs:
             expect_pack: ""
             mods: "none"
           - name: iris-nopack-vulkan
-            expect_engine: IRIS
-            expect_pack: ""
-            mods: "iris"
-          - name: smoke
             expect_engine: IRIS
             expect_pack: ""
             mods: "iris"
