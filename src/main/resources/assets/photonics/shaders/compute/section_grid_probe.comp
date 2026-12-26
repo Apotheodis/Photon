@@ -24,11 +24,11 @@ void main() {
     uint start = sections[index];
     if (start == 0u) return;
 
-    uint occupied = 0u;
+    uint nonZero = 0u;
     for (uint i = 0u; i < 4096u; i++) {
-        if (voxels[start + i] != 0u) occupied++;
+        if (voxels[start + i] != 0u) nonZero++;
     }
-    atomicAdd(ProbeResult.occupied, occupied);
+    atomicAdd(ProbeResult.occupied, nonZero);
     // A section is 4096 words; a non-zero offset that reads past the table is a bug.
     if (start + 4096u > 1048576u) atomicAdd(ProbeResult.mismatch, 1u);
 }
