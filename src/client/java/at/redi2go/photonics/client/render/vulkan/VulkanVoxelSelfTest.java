@@ -368,16 +368,15 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
         if (smokeDone || closed || !smokeRequested) return false;
         if (VulkanContext.isInRenderPass()) return false;
         smokeDone = true;
-        GpuBuffer readback = null;
+        final GpuBuffer readback = RenderSystem.getDevice().createBuffer(
+            () -> "photonics:smoke_readback",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+            SyntheticOcclusion.CELLS * 16
+        );
         try {
             int[] table = SyntheticOcclusion.chunkTable();
             int[] grid = SyntheticOcclusion.grid();
             float[] light = SyntheticOcclusion.light();
-            readback = RenderSystem.getDevice().createBuffer(
-                () -> "photonics:smoke_readback",
-                GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
-                SyntheticOcclusion.CELLS * 16
-            );
             try (
                 VulkanStorageBuffer tableBuf = VulkanStorageBuffer.create("photonics:smoke_chunks", table.length * Integer.BYTES);
                 VulkanStorageBuffer gridBuf = VulkanStorageBuffer.create("photonics:smoke_grid", grid.length * Integer.BYTES);
@@ -436,7 +435,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             });
             return true;
         } catch (RuntimeException | Error e) {
-            if (readback != null) readback.close();
+            readback.close();
             status = Status.FAILED;
             detail = "smoke: " + e;
             Photonics.warn("Photonics smoke: FAIL - {}", e.toString());
