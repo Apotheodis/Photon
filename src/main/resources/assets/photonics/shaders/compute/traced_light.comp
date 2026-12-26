@@ -16,7 +16,6 @@ layout(std430, set = 0, binding = 3) buffer SectionLight { vec4 sectionLight[]; 
 const uint GRID_WIDTH = 64u;
 const uint GRID_HEIGHT = 64u;
 const uint GRID_DEPTH = 64u;
-const uint STEPS = 32u;
 const uint MAX_LIGHTS = 256u;
 
 uint sectionAt(ivec3 c) {
@@ -38,16 +37,39 @@ uint sectionStartAt(vec3 blockPos) {
     return sections[(cy * int(GRID_WIDTH) + cx) * int(GRID_DEPTH) + cz];
 }
 
+// Voxel-accurate Amanatides-Woo traversal: steps one voxel at a time so thin
+// walls are never skipped the way a fixed-step march could. Re-derives the
+// section per voxel so a wall in a neighbouring section still occludes.
 bool hitsSolid(vec3 origin, vec3 dir, float maxDist) {
-    for (uint step = 0u; step < STEPS; step++) {
-        float t = float(step) / float(STEPS) * maxDist;
-        vec3 p = origin + dir * t;
-        ivec3 chunk = ivec3(floor(p)) / 16;
-        ivec3 local = ivec3(floor(p)) - chunk * 16;
-        uint start = sectionStartAt(p);
-        if (start == 0u) continue;
-        // Air entries are >= 0 and solid block data is negative (AirEntry.isAirEntry).
-        if (int(voxels[start + (local.y * 16u + local.x) * 16u + local.z]) < 0) return true;
+    ivec3 cur = ivec3(floor(origin));
+    vec3 stepDir = vec3(
+        dir.x > 0.0 ? 1.0 : dir.x < 0.0 ? -1.0 : 0.0,
+        dir.y > 0.0 ? 1.0 : dir.y < 0.0 ? -1.0 : 0.0,
+        dir.z > 0.0 ? 1.0 : dir.z < 0.0 ? -1.0 : 0.0
+    );
+    vec3 tMax = vec3(
+        dir.x > 0.0 ? (floor(origin.x) + 1.0 - origin.x) / dir.x : dir.x < 0.0 ? (origin.x - floor(origin.x)) / -dir.x : 1e30,
+        dir.y > 0.0 ? (floor(origin.y) + 1.0 - origin.y) / dir.y : dir.y < 0.0 ? (origin.y - floor(origin.y)) / -dir.y : 1e30,
+        dir.z > 0.0 ? (floor(origin.z) + 1.0 - origin.z) / dir.z : dir.z < 0.0 ? (origin.z - floor(origin.z)) / -dir.z : 1e30
+    );
+    vec3 tDelta = vec3(
+        dir.x != 0.0 ? abs(1.0 / dir.x) : 1e30,
+        dir.y != 0.0 ? abs(1.0 / dir.y) : 1e30,
+        dir.z != 0.0 ? abs(1.0 / dir.z) : 1e30
+    );
+    for (uint i = 0u; i < 65536u; i++) {
+        ivec3 chunk = cur / 16;
+        ivec3 local = cur - chunk * 16;
+        uint start = sectionStartAt(vec3(cur));
+        if (start != 0u && int(voxels[start + (local.y * 16u + local.x) * 16u + local.z]) < 0) return true;
+        if (min(tMax.x, min(tMax.y, tMax.z)) > maxDist) break;
+        if (tMax.x < tMax.y) {
+            if (tMax.x < tMax.z) { cur.x += int(stepDir.x); tMax.x += tDelta.x; }
+            else { cur.z += int(stepDir.z); tMax.z += tDelta.z; }
+        } else {
+            if (tMax.y < tMax.z) { cur.y += int(stepDir.y); tMax.y += tDelta.y; }
+            else { cur.z += int(stepDir.z); tMax.z += tDelta.z; }
+        }
     }
     return false;
 }
