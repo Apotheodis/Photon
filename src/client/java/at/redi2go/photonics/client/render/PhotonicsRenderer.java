@@ -6,6 +6,7 @@ import at.redi2go.photonics.client.render.vulkan.VulkanCapabilities;
 import at.redi2go.photonics.client.render.vulkan.VulkanContext;
 import at.redi2go.photonics.client.render.vulkan.VulkanGpuAllocator;
 import at.redi2go.photonics.client.render.vulkan.VulkanVoxelSelfTest;
+import at.redi2go.photonics.client.render.vulkan.VulkanTracedLightPass;
 import at.redi2go.photonics.client.rendering.world.BlockRegistry;
 import at.redi2go.photonics.client.rendering.world.LightBinningSettings;
 import at.redi2go.photonics.client.rendering.world.LightRegistry;
@@ -35,6 +36,7 @@ public final class PhotonicsRenderer {
     private static boolean pipelineAttempted;
     private static GpuAllocator allocator;
     private static VulkanVoxelSelfTest selfTest;
+    private static VulkanTracedLightPass tracedLightPass;
     private static LightRegistry lightRegistry;
     private static BlockRegistry blockRegistry;
     private static WorldRegistry worldRegistry;
@@ -50,6 +52,9 @@ public final class PhotonicsRenderer {
         if (selfTest == null || LIFECYCLE.state() != RendererLifecycle.State.ACTIVE) return;
         try {
             selfTest.dispatchWhenReady(worldRegistry);
+            if (tracedLightPass != null && selfTest.status() == VulkanVoxelSelfTest.Status.PASSED) {
+                tracedLightPass.dispatch(worldRegistry, lightRegistry);
+            }
         } catch (RuntimeException failure) {
             Photonics.error("Photonics GPU work failed; disabling it for this world", failure);
             LIFECYCLE.fail(failure);
@@ -130,6 +135,7 @@ public final class PhotonicsRenderer {
                 chunkSectionCapacity
             ));
             if (vulkan) selfTest = LIFECYCLE.own(new VulkanVoxelSelfTest());
+            if (vulkan) tracedLightPass = LIFECYCLE.own(new VulkanTracedLightPass());
 
             Photonics.info(
                 "{} backend (shader engine: {}) passed Photonics GPU capability checks; registry generation {} is initialized "
@@ -192,6 +198,7 @@ public final class PhotonicsRenderer {
     private static void forgetResources() {
         allocator = null;
         selfTest = null;
+        tracedLightPass = null;
         lightRegistry = null;
         blockRegistry = null;
         worldRegistry = null;

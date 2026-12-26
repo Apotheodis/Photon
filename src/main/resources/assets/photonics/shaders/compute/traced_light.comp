@@ -1,0 +1,71 @@
+#version 450
+
+// Per-section traced lighting. One invocation per section in the grid. For each
+// light, it marches a ray from the section center toward the light through the
+// voxel grid and accumulates the unshadowed contribution. The result is one
+// vec4 per section: rgb = accumulated light, a = number of lights that reached
+// the section. This is the first pass that consumes the light buffer and the
+// voxel grid together; it does not yet composite onto the framebuffer.
+layout(local_size_x = 64) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer ChunkTable { uint voxels[]; };
+layout(std430, set = 0, binding = 1) readonly buffer SectionGrid { uint sections[]; };
+layout(std430, set = 0, binding = 2) readonly buffer Lights { vec4 lights[]; };
+layout(std430, set = 0, binding = 3) buffer SectionLight { vec4 sectionLight[]; };
+
+const uint GRID_WIDTH = 64u;
+const uint GRID_HEIGHT = 64u;
+const uint GRID_DEPTH = 64u;
+const uint STEPS = 32u;
+const uint MAX_LIGHTS = 256u;
+
+uint sectionAt(ivec3 c) {
+    if (c.x < 0 || c.y < 0 || c.z < 0 || c.x >= int(GRID_WIDTH)
+        || c.y >= int(GRID_HEIGHT) || c.z >= int(GRID_DEPTH)) return 0u;
+    return sections[(c.y * int(GRID_WIDTH) + c.x) * int(GRID_DEPTH) + c.z];
+}
+
+bool hitsSolid(uint start, vec3 origin, vec3 dir, float maxDist) {
+    for (uint step = 0u; step < STEPS; step++) {
+        float t = float(step) / float(STEPS) * maxDist;
+        vec3 p = origin + dir * t;
+        ivec3 b = ivec3(floor(p));
+        if (b.x < 0 || b.y < 0 || b.z < 0 || b.x > 15 || b.y > 15 || b.z > 15) continue;
+        if (voxels[start + (b.y * 16u + b.x) * 16u + b.z] != 0u) return true;
+    }
+    return false;
+}
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index >= GRID_WIDTH * GRID_HEIGHT * GRID_DEPTH) return;
+
+    uint z = index % GRID_DEPTH;
+    uint y = (index / GRID_DEPTH) % GRID_HEIGHT;
+    uint x = index / (GRID_DEPTH * GRID_HEIGHT);
+
+    uint start = sections[index];
+    if (start == 0u) {
+        sectionLight[index] = vec4(0.0);
+        return;
+    }
+
+    // Section center in block coordinates, offset so the grid is centered on the camera.
+    vec3 center = vec3(float(x) - float(GRID_WIDTH) * 0.5, float(y) - float(GRID_HEIGHT) * 0.5,
+                       float(z) - float(GRID_DEPTH) * 0.5) * 16.0 + vec3(8.0);
+
+    vec3 accumulated = vec3(0.0);
+    uint reached = 0u;
+    uint count = min(lights.length(), MAX_LIGHTS);
+    for (uint i = 0u; i < count; i++) {
+        vec4 light = lights[i];
+        if (light.w <= 0.0) continue;
+        vec3 toLight = light.xyz - center;
+        float dist = length(toLight);
+        if (dist > light.w || dist < 0.001) continue;
+        if (hitsSolid(start, center, toLight / dist, dist)) continue;
+        accumulated += light.xyz * (light.w / (dist * dist + 1.0));
+        reached++;
+    }
+    sectionLight[index] = vec4(accumulated, float(reached));
+}
