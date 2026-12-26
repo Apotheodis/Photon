@@ -368,21 +368,22 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
         if (smokeDone || closed || !smokeRequested) return false;
         if (VulkanContext.isInRenderPass()) return false;
         smokeDone = true;
+        GpuBuffer readback = null;
         try {
             int[] table = SyntheticOcclusion.chunkTable();
             int[] grid = SyntheticOcclusion.grid();
             float[] light = SyntheticOcclusion.light();
+            readback = RenderSystem.getDevice().createBuffer(
+                () -> "photonics:smoke_readback",
+                GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+                SyntheticOcclusion.CELLS * 16
+            );
             try (
                 VulkanStorageBuffer tableBuf = VulkanStorageBuffer.create("photonics:smoke_chunks", table.length * Integer.BYTES);
                 VulkanStorageBuffer gridBuf = VulkanStorageBuffer.create("photonics:smoke_grid", grid.length * Integer.BYTES);
                 VulkanStorageBuffer lightBuf = VulkanStorageBuffer.create("photonics:smoke_lights", 20 * Float.BYTES);
                 VulkanStorageBuffer out = VulkanStorageBuffer.create("photonics:smoke_out", SyntheticOcclusion.CELLS * 16);
                 VulkanComputePipeline pipeline = new VulkanComputePipeline("traced_light.comp", tracedLightSource(), 4);
-                GpuBuffer readback = RenderSystem.getDevice().createBuffer(
-                    () -> "photonics:smoke_readback",
-                    GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
-                    SyntheticOcclusion.CELLS * 16
-                )
             ) {
                 var encoder = RenderSystem.getDevice().createCommandEncoder();
                 var tableBytes = MemoryUtil.memAlloc(table.length * Integer.BYTES);
@@ -403,6 +404,10 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                     MemoryUtil.memFree(gridBytes);
                     MemoryUtil.memFree(lightBytes);
                 }
+            }
+            // Read back only after the dispatch+copy have completed, on a fenced
+            // task, so the result is not stale/uninitialized memory.
+            RenderSystem.queueFencedTask(() -> {
                 try (var view = readback.map(true, false)) {
                     var data = view.data().order(ByteOrder.nativeOrder()).asFloatBuffer();
                     int open = SyntheticOcclusion.cellIndex(32, 32, 32) * 4;
@@ -411,23 +416,27 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                     float openReached = data.get(open + 3);
                     float wallLight = data.get(walled) + data.get(walled + 1) + data.get(walled + 2);
                     float wallReached = data.get(walled + 3);
-                    // Traced output can leave denormal noise (~1e-38) where there
-                    // is no light; treat anything under epsilon as unlit instead
-                    // of testing raw > 0.
                     final float eps = 1e-4f;
                     if (openReached <= eps || openLight <= eps) {
-                        throw new IllegalStateException("open chunk not lit (light=" + openLight + ", reached=" + openReached + ")");
+                        status = Status.FAILED;
+                        detail = "smoke: open chunk not lit (light=" + openLight + ", reached=" + openReached + ")";
+                        Photonics.warn("Photonics smoke: FAIL - {}", detail);
+                    } else if (wallReached > eps || wallLight > eps) {
+                        status = Status.FAILED;
+                        detail = "smoke: walled chunk lit above epsilon (light=" + wallLight + ", reached=" + wallReached + ")";
+                        Photonics.warn("Photonics smoke: FAIL - {}", detail);
+                    } else {
+                        status = Status.PASSED;
+                        detail = "synthetic occlusion ok (open lit, walled dark)";
+                        Photonics.info("Photonics smoke: PASS - {} (open={} walled={})", detail, openLight, wallLight);
                     }
-                    if (wallReached > eps || wallLight > eps) {
-                        throw new IllegalStateException("walled chunk lit above epsilon (light=" + wallLight + ", reached=" + wallReached + ")");
-                    }
-                    status = Status.PASSED;
-                    detail = "synthetic occlusion ok (open lit, walled dark)";
-                    Photonics.info("Photonics smoke: PASS - {} (open={} walled={})", detail, openLight, wallLight);
+                } finally {
+                    readback.close();
                 }
-            }
+            });
             return true;
         } catch (RuntimeException | Error e) {
+            if (readback != null) readback.close();
             status = Status.FAILED;
             detail = "smoke: " + e;
             Photonics.warn("Photonics smoke: FAIL - {}", e.toString());
