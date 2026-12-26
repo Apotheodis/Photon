@@ -84,6 +84,15 @@ public final class PhotonicsRenderer {
 
     /** End of every client tick. Releases everything once the player has left the world. */
     public static void onClientTick(Minecraft client) {
+        if (Boolean.getBoolean("photonics.smoke")) {
+            // The synthetic probe needs no world, so run it as soon as the
+            // self-test exists rather than waiting for a level/player to load.
+            VulkanVoxelSelfTest st = selfTest;
+            if (st != null) {
+                st.requestSmoke();
+                st.runSmokeIfRequested();
+            }
+        }
         if (client.level == null) {
             if (pipelineAttempted) onPipelineDestroy();
             return;
