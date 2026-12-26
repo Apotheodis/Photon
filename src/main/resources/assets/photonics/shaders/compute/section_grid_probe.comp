@@ -7,7 +7,7 @@ layout(local_size_x = 64) in;
 
 layout(std430, set = 0, binding = 0) readonly buffer ChunkTable { uint voxels[]; };
 layout(std430, set = 0, binding = 1) readonly buffer SectionGrid { uint sections[]; };
-layout(std430, set = 0, binding = 2) buffer ProbeResult { uint occupied; uint mismatch; };
+layout(std430, set = 0, binding = 2) buffer ProbeResult { uint data[2]; };
 
 const uint GRID_WIDTH = 64u;
 const uint GRID_HEIGHT = 64u;
@@ -28,7 +28,7 @@ void main() {
     for (uint i = 0u; i < 4096u; i++) {
         if (voxels[start + i] != 0u) nonZero++;
     }
-    atomicAdd(ProbeResult.occupied, nonZero);
+    atomicAdd(ProbeResult.data[0], nonZero);
     // A section is 4096 words; a non-zero offset that reads past the table is a bug.
-    if (start + 4096u > 1048576u) atomicAdd(ProbeResult.mismatch, 1u);
+    if (start + 4096u > 1048576u) atomicAdd(ProbeResult.data[1], 1u);
 }
