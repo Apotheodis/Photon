@@ -2,6 +2,7 @@ package at.redi2go.photonics.client.render.vulkan;
 
 import at.redi2go.photonics.client.Photonics;
 import at.redi2go.photonics.client.render.VoxelChecksum;
+import at.redi2go.photonics.client.rendering.world.PChunk;
 import at.redi2go.photonics.client.rendering.world.WorldRegistry;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -61,6 +62,11 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
         );
         GpuBuffer tracedReadback = RenderSystem.getDevice().createBuffer(
             () -> "photonics:self_test_traced_readback",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+            SECTION_GRID_CELLS * 16
+        );
+        GpuBuffer syntheticReadback = RenderSystem.getDevice().createBuffer(
+            () -> "photonics:self_test_synthetic_readback",
             GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
             SECTION_GRID_CELLS * 16
         );
@@ -169,27 +175,70 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                 );
                 encoder.copyToBuffer(shadowResult.slice(), shadowReadback.slice());
 
-                // Third pass: run the real traced-light shader over the grid and
-                // read back the per-section light. The total must be non-zero and
-                // the light count must be non-zero, which proves the pass consumes
-                // the grid and the light buffer and writes a result.
-                try (VulkanStorageBuffer sectionLight = VulkanStorageBuffer.create(
-                    "photonics:self_test_traced_light", SECTION_GRID_CELLS * 16
-                );
-                     VulkanComputePipeline tracedPipeline = new VulkanComputePipeline(
-                         "traced_light.comp", tracedLightSource(), 4
-                     )) {
-                    tracedPipeline.dispatch(
-                        SECTION_GRID_CELLS / 64 + 1, 1, 1,
-                        (VulkanGpuBuffer) world.chunkMemoryManager().buffer(),
-                        grid, lights, sectionLight
+                // Synthetic A/B for the occlusion math: chunk 0 is open, chunk 1 has a wall
+                // on its inner face, and one light sits to the left of both. The
+                // traced pass must light chunk 0 and leave chunk 1 dark. This is
+                // what would catch a block/chunk mapping regression.
+                // Slot 0 is a dummy so the "offset 0 means empty" sentinel is free;
+                // chunk 0 sits at slot 1, chunk 1 at slot 2.
+                int[] syntheticChunkTable = new int[3 * PChunk.VOXEL_COUNT];
+                for (int y = 0; y < 16; y++) {
+                    for (int z = 0; z < 16; z++) {
+                        // local x = 4 in chunk 1 is world x = 20, between its
+                        // center (24) and the light (2).
+                        syntheticChunkTable[2 * PChunk.VOXEL_COUNT + (y * 16 + 4) * 16 + z] = -1;
+                    }
+                }
+                int[] syntheticGrid = new int[SECTION_GRID_CELLS];
+                // chunk (0,0,0) -> grid (32,32,32) -> slot 1; chunk (1,0,0) ->
+                // grid (33,32,32) -> slot 2.
+                syntheticGrid[(32 * 64 + 32) * 64 + 32] = PChunk.VOXEL_COUNT;
+                syntheticGrid[(32 * 64 + 33) * 64 + 32] = 2 * PChunk.VOXEL_COUNT;
+
+                try (
+                    VulkanStorageBuffer syntheticChunkTableBuffer = VulkanStorageBuffer.create(
+                        "photonics:self_test_synthetic_chunks", syntheticChunkTable.length * Integer.BYTES
                     );
-                    encoder.copyToBuffer(sectionLight.slice(), tracedReadback.slice());
+                    VulkanStorageBuffer syntheticGridBuffer = VulkanStorageBuffer.create(
+                        "photonics:self_test_synthetic_grid", syntheticGrid.length * Integer.BYTES
+                    );
+                    VulkanStorageBuffer syntheticLightsBuffer = VulkanStorageBuffer.create(
+                        "photonics:self_test_synthetic_lights", 4 * Float.BYTES
+                    );
+                    VulkanStorageBuffer syntheticSectionLight = VulkanStorageBuffer.create(
+                        "photonics:self_test_synthetic_light", SECTION_GRID_CELLS * 16
+                    );
+                    VulkanComputePipeline tracedPipeline = new VulkanComputePipeline(
+                        "traced_light.comp", tracedLightSource(), 4
+                    )
+                ) {
+                    var syntheticChunkBytes = MemoryUtil.memAlloc(syntheticChunkTable.length * Integer.BYTES);
+                    var syntheticGridBytes = MemoryUtil.memAlloc(syntheticGrid.length * Integer.BYTES);
+                    var syntheticLight = MemoryUtil.memAlloc(4 * Float.BYTES);
+                    try {
+                        syntheticChunkBytes.asIntBuffer().put(syntheticChunkTable);
+                        syntheticGridBytes.asIntBuffer().put(syntheticGrid);
+                        syntheticLight.asFloatBuffer().put(new float[] {2.0F, 8.0F, 8.0F, 200.0F});
+                        encoder.writeToBuffer(syntheticChunkTableBuffer.slice(), syntheticChunkBytes);
+                        encoder.writeToBuffer(syntheticGridBuffer.slice(), syntheticGridBytes);
+                        encoder.writeToBuffer(syntheticLightsBuffer.slice(), syntheticLight);
+                        encoder.writeToBuffer(syntheticSectionLight.slice(), syntheticLight);
+                        tracedPipeline.dispatch(
+                            SECTION_GRID_CELLS / 64 + 1, 1, 1,
+                            syntheticChunkTableBuffer, syntheticGridBuffer, syntheticLightsBuffer, syntheticSectionLight
+                        );
+                        encoder.copyToBuffer(syntheticSectionLight.slice(), syntheticReadback.slice());
+                    } finally {
+                        MemoryUtil.memFree(syntheticChunkBytes);
+                        MemoryUtil.memFree(syntheticGridBytes);
+                        MemoryUtil.memFree(syntheticLight);
+                    }
                 }
             }
             RenderSystem.queueFencedTask(() -> finishGridProbe(gridReadback, checksumOccupied));
             RenderSystem.queueFencedTask(() -> finishShadowProbe(shadowReadback));
             RenderSystem.queueFencedTask(() -> finishTracedLight(tracedReadback));
+            RenderSystem.queueFencedTask(() -> finishSyntheticOcclusion(syntheticReadback));
         } catch (RuntimeException | Error failure) {
             readback.close();
             gridReadback.close();
@@ -288,6 +337,33 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             );
             if (sectionsLit == 0) {
                 fail("Traced-light pass wrote no lit section: it does not consume the grid or the light buffer");
+            }
+        }
+    }
+
+    private void finishSyntheticOcclusion(GpuBuffer readback) {
+        try (readback) {
+            try (var view = readback.map(true, false)) {
+                var data = view.data().order(ByteOrder.nativeOrder()).asFloatBuffer();
+                // Grid index (x,y,z) = (y*64 + x)*64 + z. Chunk (0,0,0) is cell
+                // (32,32,32), chunk (1,0,0) is cell (33,32,32). Each vec4 is
+                // rgb = light, a = lights reached.
+                int open = ((32 * 64 + 32) * 64 + 32) * 4;
+                int walled = ((32 * 64 + 33) * 64 + 32) * 4;
+                float openLight = data.get(open) + data.get(open + 1) + data.get(open + 2);
+                float openReached = data.get(open + 3);
+                float wallLight = data.get(walled) + data.get(walled + 1) + data.get(walled + 2);
+                float wallReached = data.get(walled + 3);
+                Photonics.info(
+                    "Synthetic occlusion: open chunk light={} reached={}, walled chunk light={} reached={}.",
+                    openLight, openReached, wallLight, wallReached
+                );
+                if (openReached <= 0.0f || openLight <= 0.0f) {
+                    fail("Synthetic occlusion: the open chunk is not lit, so the traced pass is broken");
+                }
+                if (wallReached > 0.0f || wallLight > 0.0f) {
+                    fail("Synthetic occlusion: the chunk behind the wall is lit, so occlusion is broken");
+                }
             }
         }
     }
