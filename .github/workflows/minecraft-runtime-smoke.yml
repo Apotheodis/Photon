@@ -1,4 +1,4 @@
-name: Minecraft 26.3 client runtime test
+name: Minecraft 26.3 smoke (per-push gate)
 
 on:
   pull_request:
