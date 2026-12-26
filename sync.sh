@@ -6,7 +6,7 @@
 # (flat names on GitHub, monorepo-style on GitLab). Local branches are included too.
 set -euo pipefail
 
-GITHUB_URL="https://github.com/Apotheodis/Photonics-26.3.git"
+GITHUB_URL="https://github.com/Apotheodis/Photon.git"
 GITLAB_URL="https://gitlab.com/leonardo.devrkart/photonics-ports.git"
 PREFIX="refs/remotes/gitlab/history/photonics-26.3-fabric/"
 

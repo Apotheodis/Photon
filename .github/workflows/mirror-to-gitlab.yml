@@ -12,7 +12,6 @@ on:
 
 jobs:
   mirror:
-    if: github.repository == 'Apotheodis/Photonics-26.3'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
