@@ -31,7 +31,8 @@ bool hitsSolid(uint start, vec3 origin, vec3 dir, float maxDist) {
         vec3 p = origin + dir * t;
         ivec3 b = ivec3(floor(p));
         if (b.x < 0 || b.y < 0 || b.z < 0 || b.x > 15 || b.y > 15 || b.z > 15) continue;
-        if (voxels[start + (b.y * 16u + b.x) * 16u + b.z] != 0u) return true;
+        // Air entries are >= 0 and solid block data is negative (AirEntry.isAirEntry).
+        if (int(voxels[start + (b.y * 16u + b.x) * 16u + b.z]) < 0) return true;
     }
     return false;
 }

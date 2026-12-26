@@ -33,18 +33,19 @@ bool hitsSolid(uint start, vec3 localPos, vec3 dir, float maxDist) {
         ivec3 b = ivec3(floor(p));
         if (b.x < 0 || b.y < 0 || b.z < 0 || b.x > 15 || b.y > 15 || b.z > 15) continue;
         uint voxel = voxels[start + (b.y * 16u + b.x) * 16u + b.z];
-        if (voxel != 0u) return true;
+        // Air entries are >= 0 and solid block data is negative (AirEntry.isAirEntry).
+        if (int(voxel) < 0) return true;
     }
     return false;
 }
 
 void main() {
-    uint sample = gl_GlobalInvocationID.x;
+    uint sampleIdx = gl_GlobalInvocationID.x;
     uint lightIndex = gl_LocalInvocationID.y;
-    if (sample >= 32u || lightIndex >= 4u) return;
+    if (sampleIdx >= 32u || lightIndex >= 4u) return;
 
     vec4 light = lights[lightIndex];
-    vec3 origin = lights[16u + sample].xyz;
+    vec3 origin = lights[16u + sampleIdx].xyz;
     vec3 dir = normalize(light.xyz - origin);
     uint start = sectionAt(origin);
     if (start == 0u) return;

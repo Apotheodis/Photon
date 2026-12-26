@@ -255,6 +255,12 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                     visible,
                     occluded
                 );
+                // Air is a positive entry and solid data is negative. If the
+                // shader still treated every non-zero word as solid, every ray
+                // would be occluded and visible would be zero.
+                if (visible == 0) {
+                    fail("Shadow probe occluded every ray, which means air is being read as solid");
+                }
                 if (occluded == 0 && visible == 0) {
                     fail("Shadow probe ran over an empty voxel grid");
                 }
