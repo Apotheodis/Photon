@@ -1,5 +1,6 @@
 package at.redi2go.photonics.client.render;
 
+import at.redi2go.photonics.client.Photonics;
 import java.util.Objects;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.backend.RenderBackend;
@@ -47,6 +48,11 @@ public final class IrisBackendCapabilities {
         if (backend instanceof GlRenderBackend) {
             return probeOpenGl();
         }
+        // Iris 1.12.3 for 26.3 also has a Vulkan backend; probe the active
+        // Vulkan device directly when the OpenGL path is not in use.
+        if (at.redi2go.photonics.client.render.vulkan.VulkanContext.deviceOrNull() != null) {
+            return at.redi2go.photonics.client.render.vulkan.VulkanCapabilities.probe();
+        }
         return unsupported(RendererLifecycle.Backend.UNKNOWN);
     }
 
@@ -76,6 +82,24 @@ public final class IrisBackendCapabilities {
             GL43C.glGetInternalformati(target, format, GL43C.GL_SHADER_IMAGE_STORE),
             GL43C.glGetInternalformati(target, format, GL43C.GL_SHADER_IMAGE_ATOMIC)
         );
+    }
+
+    /** Logs backend, versions and capabilities so CI/parity rows get an evidence line. */
+    public static void probeAndLog(RendererLifecycle lifecycle) {
+        RendererLifecycle.Capabilities caps = probe(lifecycle);
+        String versions;
+        try {
+            versions = "Iris=" + Iris.getVersion();
+        } catch (Throwable t) {
+            versions = "Iris=unknown";
+        }
+        Photonics.info("[photonics][caps] backend=" + caps.backend()
+            + " maxStorageBufferBytes=" + maxStorageBufferSize(lifecycle)
+            + " " + versions
+            + " storageImages=" + caps.storageImages()
+            + " atomicStorageImages=" + caps.atomicStorageImages()
+            + " compute=" + caps.computeDispatch()
+            + " barriers=" + caps.memoryBarriers());
     }
 
     private static RendererLifecycle.Capabilities unsupported(RendererLifecycle.Backend backend) {

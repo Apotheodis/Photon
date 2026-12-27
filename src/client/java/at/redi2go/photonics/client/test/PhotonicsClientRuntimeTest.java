@@ -159,6 +159,7 @@ public final class PhotonicsClientRuntimeTest {
         }
 
         if (state == RendererLifecycle.State.ACTIVE) {
+            at.redi2go.photonics.client.render.IrisBackendCapabilities.probeAndLog(lifecycle);
             if (PhotonicsRenderer.allocator() == null
                 || PhotonicsRenderer.blockRegistry() == null
                 || PhotonicsRenderer.lightRegistry() == null
