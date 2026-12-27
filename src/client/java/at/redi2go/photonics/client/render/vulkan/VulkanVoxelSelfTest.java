@@ -105,8 +105,8 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                      "photonics:self_test_grid_result", 2 * Integer.BYTES
                  );
                  VulkanStorageBuffer lights = VulkanStorageBuffer.create(
-                     "photonics:self_test_lights", 20 * Float.BYTES
-                 );
+                                     "photonics:self_test_lights", 80 * Float.BYTES
+                                     );
                  VulkanStorageBuffer shadowResult = VulkanStorageBuffer.create(
                      "photonics:self_test_shadow_result", 2 * Integer.BYTES
                  );
@@ -133,7 +133,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                     MemoryUtil.memFree(zeros);
                 }
 
-                var lightBytes = MemoryUtil.memAlloc(20 * Float.BYTES);
+                var lightBytes = MemoryUtil.memAlloc(80 * Float.BYTES);
                 try {
                     lightBytes.asFloatBuffer().put(new float[] {
                         1.0F, 1.0F, 1.0F, 32.0F,
