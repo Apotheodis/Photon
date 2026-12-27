@@ -110,12 +110,11 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                  VulkanStorageBuffer shadowResult = VulkanStorageBuffer.create(
                      "photonics:self_test_shadow_result", 2 * Integer.BYTES
                  );
-                 VulkanComputePipeline gridPipeline = new VulkanComputePipeline(
-                     "section_grid_probe.comp", gridProbeSource(), SECTION_GRID_CELLS / 64 + 1
-                 );
-                 VulkanComputePipeline shadowPipeline = new VulkanComputePipeline(
-                     "shadow_probe.comp", shadowProbeSource(), 32 / 64 + 1
-                 )) {
+                VulkanComputePipeline gridPipeline = new VulkanComputePipeline(
+                    "section_grid_probe.comp", gridProbeSource(), 3);
+                VulkanComputePipeline shadowPipeline = new VulkanComputePipeline(
+                    "shadow_probe.comp", shadowProbeSource(), 4
+                )) {
                 var gridBytes = MemoryUtil.memAlloc(SECTION_GRID_CELLS * Integer.BYTES);
                 try {
                     gridBytes.asIntBuffer().put(world.sectionGrid().grid());

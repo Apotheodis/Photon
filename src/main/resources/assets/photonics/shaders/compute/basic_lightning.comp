@@ -1,0 +1,51 @@
+#version 450
+
+// Basic lightning mode: direct light per probe, no shadows or occlusion.
+// For each (sample, light) it tests whether the light's origin is within the
+// light's radius and counts the hit. Fallback to vanilla when disabled.
+// Mirrors shadow_probe: set 0, bindings 0-2 read-only, binding 3 writable,
+// 32x4 invocation grid, origin taken from lights[16 + sampleIdx].
+layout(local_size_x = 64) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer ChunkTable { uint voxels[]; };
+layout(std430, set = 0, binding = 1) readonly buffer SectionGrid { uint sections[]; };
+layout(std430, set = 0, binding = 2) readonly buffer Lights { vec4 lights[]; }; // xyz position, w radius
+layout(std430, set = 0, binding = 3) buffer BasicResult { uint direct; uint occluded; };
+
+const uint GRID_WIDTH = 64u;
+const uint GRID_HEIGHT = 64u;
+const uint GRID_DEPTH = 64u;
+const uint SECTION_VOXELS = 4096u;
+
+// Block positions must be converted to chunk coordinates (divide by 16) before
+// the grid offset; WorldRegistry maps chunk (x,y,z) to grid index (x+32, y+32, z+32).
+uint sectionAt(vec3 blockPos) {
+    ivec3 c = ivec3(floor(blockPos)) / 16;
+    int cx = c.x + int(GRID_WIDTH / 2u);
+    int cy = c.y + int(GRID_HEIGHT / 2u);
+    int cz = c.z + int(GRID_DEPTH / 2u);
+    if (cx < 0 || cy < 0 || cz < 0 || cx >= int(GRID_WIDTH)
+        || cy >= int(GRID_HEIGHT) || cz >= int(GRID_DEPTH)) return 0u;
+    return sections[(cy * int(GRID_WIDTH) + cx) * int(GRID_DEPTH) + cz];
+}
+
+void main() {
+    uint sampleIdx = gl_GlobalInvocationID.x;
+    uint lightIndex = gl_GlobalInvocationID.y;
+    if (sampleIdx >= 32u || lightIndex >= 4u) return;
+
+    vec4 light = lights[lightIndex];
+    vec3 origin = lights[16u + sampleIdx].xyz;
+    uint start = sectionAt(origin);
+    if (start == 0u) return;
+
+    // Direct reach test: light covers the probe when its radius contains the
+    // probe position and the light sits inside the section. No ray march yet.
+    vec3 probe = origin;
+    float dist = length(light.xyz - probe);
+    if (dist <= light.w) {
+        atomicAdd(direct, 1u);
+    } else {
+        atomicAdd(occluded, 1u);
+    }
+}

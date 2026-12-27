@@ -43,7 +43,7 @@ bool hitsSolid(uint start, vec3 localPos, vec3 dir, float maxDist) {
 
 void main() {
     uint sampleIdx = gl_GlobalInvocationID.x;
-    uint lightIndex = gl_LocalInvocationID.y;
+    uint lightIndex = gl_GlobalInvocationID.y;
     if (sampleIdx >= 32u || lightIndex >= 4u) return;
 
     vec4 light = lights[lightIndex];
