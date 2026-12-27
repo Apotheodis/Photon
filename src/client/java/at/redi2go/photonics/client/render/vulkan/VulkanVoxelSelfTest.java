@@ -250,7 +250,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
         }
         if (closed) return;
         if (!actual.equals(expected)) {
-            fail("GPU read " + actual + " but the CPU holds " + expected);
+            fail("GPU voxel checksum mismatch on " + sections + " sections: gpu=" + actual + " but the CPU holds " + expected);
             return;
         }
         status = Status.PASSED;
