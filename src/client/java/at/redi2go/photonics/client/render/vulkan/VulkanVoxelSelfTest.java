@@ -38,6 +38,7 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
     /** Call outside any render pass. Does nothing until all queued sections are uploaded. */
     public void dispatchWhenReady(WorldRegistry worldArg) {
         if (closed || status != Status.WAITING || VulkanContext.isInRenderPass()) return;
+        worldArg.queueAndUploadChunks();
         WorldRegistry.UploadedSections sections = worldArg.uploadedSections();
         if (sections == null) return;
 

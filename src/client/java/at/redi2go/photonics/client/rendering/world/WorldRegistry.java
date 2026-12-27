@@ -351,6 +351,15 @@ public final class WorldRegistry implements AutoCloseable {
         }
     }
 
+    /** Queues every registered chunk region for upload and drains the queue once. */
+    public void queueAndUploadChunks() {
+        if (closed) return;
+        for (PChunk chunk : chunks.values()) {
+            chunkMemoryManager.memory().queueUpload(chunk);
+        }
+        chunkMemoryManager.upload();
+    }
+
     /** A sample of live sections, or null while there are none or some still await upload. */
     public synchronized UploadedSections uploadedSections() {
         if (closed || chunks.isEmpty() || chunkMemoryManager.hasPendingUploads()) return null;
