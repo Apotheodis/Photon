@@ -32,15 +32,19 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
     private boolean closed;
     private boolean smokeRequested;
     private boolean smokeDone;
+    private WorldRegistry world;
+    private int firstWordOffset;
 
     /** Call outside any render pass. Does nothing until all queued sections are uploaded. */
-    public void dispatchWhenReady(WorldRegistry world) {
+    public void dispatchWhenReady(WorldRegistry worldArg) {
         if (closed || status != Status.WAITING || VulkanContext.isInRenderPass()) return;
-        WorldRegistry.UploadedSections sections = world.uploadedSections();
+        WorldRegistry.UploadedSections sections = worldArg.uploadedSections();
         if (sections == null) return;
 
         status = Status.DISPATCHED;
         int count = sections.wordOffsets().length;
+        world = worldArg;
+        firstWordOffset = sections.wordOffsets()[0];
         detail = count + " sections dispatched";
         GpuBuffer readback = RenderSystem.getDevice().createBuffer(
             () -> "photonics:self_test_readback",
@@ -51,6 +55,11 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             () -> "photonics:self_test_checksum_readback",
             GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
             RESULT_BYTES
+        );
+        GpuBuffer chunkReadback = RenderSystem.getDevice().createBuffer(
+            () -> "photonics:self_test_chunk_readback",
+            GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST,
+            4096 * Integer.BYTES
         );
         GpuBuffer gridReadback = RenderSystem.getDevice().createBuffer(
             () -> "photonics:self_test_grid_readback",
@@ -88,7 +97,11 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             } finally {
                 MemoryUtil.memFree(offsets);
             }
-            pipeline.dispatch(count, 1, 1, (VulkanGpuBuffer) world.chunkMemoryManager().buffer(), live, result);
+            encoder.copyToBuffer(
+                ((VulkanGpuBuffer) worldArg.chunkMemoryManager().buffer()).slice(sections.wordOffsets()[0] * (long) Integer.BYTES, 4096L * Integer.BYTES),
+                chunkReadback.slice()
+            );
+            pipeline.dispatch(count, 1, 1, (VulkanGpuBuffer) worldArg.chunkMemoryManager().buffer(), live, result);
             encoder.copyToBuffer(result.slice(), checksumReadback.slice());
             int checksumOccupied;
             try (var view = readback.map(true, false)) {
@@ -115,9 +128,15 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
                 VulkanComputePipeline shadowPipeline = new VulkanComputePipeline(
                     "shadow_probe.comp", shadowProbeSource(), 4
                 )) {
+                int expectedCells = SECTION_GRID_CELLS;
+                if (worldArg.sectionGrid().grid().length != expectedCells) {
+                    throw new IllegalStateException("section grid length " + worldArg.sectionGrid().grid().length
+                        + " != expected " + expectedCells
+                        + " (sections x 4096 words): shader index space and table size disagree");
+                }
                 var gridBytes = MemoryUtil.memAlloc(SECTION_GRID_CELLS * Integer.BYTES);
                 try {
-                    gridBytes.asIntBuffer().put(world.sectionGrid().grid());
+                    gridBytes.asIntBuffer().put(worldArg.sectionGrid().grid());
                     encoder.writeToBuffer(grid.slice(), gridBytes);
                 } finally {
                     MemoryUtil.memFree(gridBytes);
@@ -164,14 +183,14 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
 
                 gridPipeline.dispatch(
                     SECTION_GRID_CELLS / 64 + 1, 1, 1,
-                    (VulkanGpuBuffer) world.chunkMemoryManager().buffer(),
+                    (VulkanGpuBuffer) worldArg.chunkMemoryManager().buffer(),
                     grid, probeResult
                 );
                 encoder.copyToBuffer(probeResult.slice(), gridReadback.slice());
 
                 shadowPipeline.dispatch(
                     32 / 64 + 1, 4, 1,
-                    (VulkanGpuBuffer) world.chunkMemoryManager().buffer(),
+                    (VulkanGpuBuffer) worldArg.chunkMemoryManager().buffer(),
                     grid, lights, shadowResult
                 );
                 encoder.copyToBuffer(shadowResult.slice(), shadowReadback.slice());
@@ -234,10 +253,43 @@ public final class VulkanVoxelSelfTest implements AutoCloseable {
             gridReadback.close();
             shadowReadback.close();
             checksumReadback.close();
+            chunkReadback.close();
             fail(failure.toString());
             throw failure;
         }
         RenderSystem.queueFencedTask(() -> finish(checksumReadback, count, sections.checksum()));
+        RenderSystem.queueFencedTask(() -> finishChunkReadback(chunkReadback, firstWordOffset));
+    }
+
+    private void finishChunkReadback(GpuBuffer readback, int wordOffset) {
+        int[] gpu = new int[4096];
+        try (readback) {
+            try (var view = readback.map(true, false)) {
+                var data = view.data().order(ByteOrder.nativeOrder());
+                for (int i = 0; i < 4096; i++) gpu[i] = data.getInt(i * Integer.BYTES);
+            }
+        }
+        if (closed) return;
+        int[] cpu = world.firstSectionWords(wordOffset);
+        if (cpu == null) {
+            fail("chunk readback: no CPU chunk at word offset " + wordOffset);
+            return;
+        }
+        StringBuilder diff = new StringBuilder();
+        int mismatch = 0;
+        for (int i = 0; i < 4096; i++) {
+            if (gpu[i] != cpu[i]) {
+                if (diff.length() < 400) diff.append(" [" ).append(i).append(": gpu=").append(gpu[i]).append(" cpu=").append(cpu[i]).append("]");
+                mismatch++;
+            }
+        }
+        if (mismatch != 0) {
+            fail("chunk readback mismatch at word offset " + wordOffset + ": " + mismatch + "/4096 voxels differ, first:" + diff);
+            return;
+        }
+        status = Status.PASSED;
+        detail = "chunk readback OK at word offset " + wordOffset + " (4096/4096 match)";
+        Photonics.info(detail);
     }
 
     private void finish(GpuBuffer readback, int sections, VoxelChecksum expected) {

@@ -368,6 +368,21 @@ public final class WorldRegistry implements AutoCloseable {
         return new UploadedSections(offsets, checksum);
     }
 
+    /** CPU voxels of the first uploaded section (4096 words) at the given word offset, or null. */
+    public int[] firstSectionWords(int wordOffset) {
+        if (closed) return null;
+        for (PChunk chunk : chunks.values()) {
+            MemoryRegion region = chunk.getMemory();
+            if (region.begin / Integer.BYTES != wordOffset) continue;
+            var buf = region.getBuffer();
+            buf.clear();
+            int[] out = new int[4096];
+            for (int i = 0; i < 4096 && buf.remaining() >= Integer.BYTES; i++) out[i] = buf.getInt();
+            return out;
+        }
+        return null;
+    }
+
     private PBlockPos calculateOffset(Vector3f camera) {
         int nodeSize = 8;
         int halfWorld = 256;
