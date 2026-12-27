@@ -1,0 +1,313 @@
+name: Minecraft 26.3 full legs 2 (manual/schedule)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.8.2"
+      - name: Build Photonics
+        run: gradle --no-daemon build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photonics-jar
+          path: build/libs/*.jar
+          if-no-files-found: error
+
+  client-runtime:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iris-vulkan
+            expect_engine: IRIS
+            expect_pack: "iris"
+            mods: "iris"
+          - name: vitrail-vulkan
+            expect_engine: VITRAIL
+            expect_pack: "vitrail"
+            mods: "vitrail"
+          - name: vanilla-vulkan
+            expect_engine: NONE
+            expect_pack: ""
+            mods: "none"
+          - name: iris-nopack-vulkan
+            expect_engine: IRIS
+            expect_pack: ""
+            mods: "iris"
+    name: ${{ matrix.name }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Download Photonics jar
+        uses: actions/download-artifact@v4
+        with:
+          name: photonics-jar
+          path: jar
+
+      - name: Stage Photonics and the test shader pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p run/mods
+          jar_file="$(find jar -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' | head -n 1)"
+          test -n "$jar_file"
+          cp "$jar_file" run/mods/
+          # Only legs that ask for a pack get one. Installing a pack does not
+          # enable it: each engine has its own selector file.
+          if [ -n "${{ matrix.expect_pack }}" ]; then
+            mkdir -p run/shaderpacks
+            cp -r ci/shaderpacks/photonics-test/. run/shaderpacks/photonics-test/
+            case "${{ matrix.mods }}" in
+              iris)
+                mkdir -p run/config
+                printf 'shaderPack=photonics-test\nenableShaders=true\n' > run/config/iris.properties
+                ;;
+              vitrail)
+                mkdir -p run/vitrail
+                echo "photonics-test" > run/vitrail/pack.txt
+                ;;
+            esac
+          fi
+
+      - name: Install Fabric API and the leg's shader engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0%2B26.3/fabric-api-0.170.0%2B26.3.jar" \
+            --output run/mods/fabric-api-0.170.0+26.3.jar
+
+          download_version() {
+            local id="$1" filename="$2" url
+            url="$(curl --fail --silent --show-error --location --retry 3 \
+              "https://api.modrinth.com/v2/version/${id}" | \
+              python3 -c 'import json,sys; data=json.load(sys.stdin); print(next(item["url"] for item in data["files"] if item.get("primary")))')"
+            curl --fail --location --retry 3 "$url" --output "run/mods/$filename"
+            python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).read('fabric.mod.json')" "run/mods/$filename" \
+              || { echo "::error::$filename is not a mod jar"; exit 1; }
+            echo "Installed $filename"
+          }
+
+          # One engine per leg: Iris and Vitrail both pin Sodium 0.9.x with
+          # overlapping ranges, so installing both makes the loader fail.
+          case "${{ matrix.mods }}" in
+            iris)
+              download_version fvZhQOqk iris-1.12.3+26.3.jar
+              download_version WpLMZKBh sodium-0.9.4+26.3.jar
+              ;;
+            vitrail)
+              download_version Q3nKuPKJ vitrail-0.13.0-beta+mc26.3.jar
+              # Vitrail 0.13.0-beta maps against Sodium 0.9.2; its own mixin
+              # descriptors reject the 0.9.4 signature, so pin it per leg.
+              download_version bAZQdGpg sodium-0.9.2+mc26.3.jar
+              ;;
+            none)
+              echo "No shader engine on this leg"
+              ;;
+            *)
+              echo "::error::Unknown matrix mods '${{ matrix.mods }}'"
+              exit 1
+              ;;
+          esac
+
+          for mod in run/mods/*.jar; do
+            python3 -c "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); n=next((x for x in z.namelist() if x.endswith('fabric.mod.json')), None) or sys.exit('no manifest'); json.loads(z.read(n))" "$mod" \
+              || { echo "::error::$mod is not a usable mod jar"; exit 1; }
+            echo "Verified mod metadata: $mod"
+          done
+
+      - name: Install software graphics support
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgl1-mesa-dri libglx-mesa0 mesa-utils x11-utils \
+            xserver-xorg-core xserver-xorg-video-dummy mesa-vulkan-drivers
+
+      - name: Install audio runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The headless client loads its text-to-speech and OpenAL libraries at
+          # startup; a missing .so is a fatal error, so fail loudly if absent.
+          sudo apt-get install -y libflite1 libopenal1
+          ls /usr/lib/x86_64-linux-gnu/libflite.so* /usr/lib/x86_64-linux-gnu/libopenal.so* \
+            || { echo "::error::audio runtime libraries missing"; exit 1; }
+
+      - name: Start Xorg dummy display and verify GLX
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo tee /tmp/photonics-xorg.conf >/dev/null <<'EOF'
+          Section "Device"
+              Identifier "DummyDevice"
+              Driver "dummy"
+              Option "UseEDID" "false"
+              VideoRam 512000
+          EndSection
+
+          Section "Monitor"
+              Identifier "DummyMonitor"
+              HorizSync 5.0 - 1000.0
+              VertRefresh 5.0 - 200.0
+              Option "ReducedBlanking"
+          EndSection
+
+          Section "Screen"
+              Identifier "DummyScreen"
+              Device "DummyDevice"
+              Monitor "DummyMonitor"
+              DefaultDepth 24
+              SubSection "Display"
+                  Viewport 0 0
+                  Depth 24
+                  Virtual 1280 720
+              EndSubSection
+          EndSection
+
+          Section "ServerLayout"
+              Identifier "DummyLayout"
+              Screen "DummyScreen"
+          EndSection
+          EOF
+
+          sudo Xorg :99 -noreset +extension GLX \
+            -config /tmp/photonics-xorg.conf \
+            -logfile /tmp/photonics-xorg.log >/tmp/photonics-xorg-startup.log 2>&1 &
+          echo $! > /tmp/photonics-xorg.pid
+
+          ready=false
+          for attempt in $(seq 1 30); do
+            if DISPLAY=:99 xdpyinfo >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            cat /tmp/photonics-xorg-startup.log
+            cat /tmp/photonics-xorg.log || true
+            exit 1
+          fi
+
+          DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe glxinfo -B | tee /tmp/photonics-glxinfo.txt
+          grep -qi "llvmpipe" /tmp/photonics-glxinfo.txt
+
+      - name: Route the action's Xvfb wrapper to Xorg dummy display
+        shell: bash
+        run: |
+          sudo tee /usr/local/bin/xvfb-run >/dev/null <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          while (($#)); do
+            case "$1" in
+              -a|--auto-servernum) shift ;;
+              -s|--server-args|-f|--auth-file|-e|--error-file) shift 2 ;;
+              --server-args=*|--auth-file=*|--error-file=*) shift ;;
+              --) shift; break ;;
+              *) break ;;
+            esac
+          done
+          export DISPLAY="${PHOTONICS_XORG_DISPLAY:-:99}"
+          echo "Using Xorg dummy display $DISPLAY instead of starting Xvfb."
+          exec "$@"
+          EOF
+          sudo chmod +x /usr/local/bin/xvfb-run
+          command -v xvfb-run
+
+      - name: Launch Minecraft 26.3 with Fabric
+        uses: headlesshq/mc-runtime-test@5.1.0
+        with:
+          mc: "26.3"
+          modloader: fabric
+          mc-runtime-test: fabric
+          # Pinned: McRuntimeTestMixin targets this mod's tickHook().
+          mc-runtime-test-version: "5.1.0"
+          java: "25"
+          fabric-api: "none"
+          xvfb: "true"
+          headlessmc-command: >-
+            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}"
+          cache-mc: "github"
+
+      - name: Verify Photonics client runtime probe result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="run/logs/latest.log"
+          if [ ! -f "$log_file" ]; then
+            echo "::error::${{ matrix.name }}: no client log, the client never started"
+            exit 1
+          fi
+          quiet() { grep -vE 'ticks before testing|Screen not yet null|Waiting for player' "$log_file"; }
+          {
+            echo "### ${{ matrix.name }} log tail"
+            echo '```'
+            quiet | tail -n 200
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          verdict="$(grep -F 'Photonics smoke:' "$log_file" | tail -n 1 | cut -c1-900 || true)"
+          if [ "${{ matrix.name }}" = "smoke" ]; then
+            if ! grep -Fq "Photonics smoke: PASS" "$log_file"; then
+              echo "::error::smoke leg no PASS verdict: ${verdict:-none}"
+              exit 1
+            fi
+            echo "smoke OK: $verdict"
+            exit 0
+          fi
+          verdict="$(grep -F 'Photonics probe result:' "$log_file" | tail -n 1 | cut -c1-900 || true)"
+          echo "$verdict"
+          if ! grep -Fq "Photonics probe result: PASS - engine ${{ matrix.expect_engine }} " "$log_file"; then
+            if [ -z "$verdict" ]; then
+              verdict="no verdict line; tail: $(quiet | tail -n 15 | tr '\n' ' ' | cut -c1-900)"
+            fi
+            echo "::error::${{ matrix.name }} probe failure: ${verdict}"
+            exit 1
+          fi
+          mkdir -p run/diagnostics
+          cp "$(readlink -f "$log_file")" run/diagnostics/latest.log
+
+      - name: Upload Minecraft client logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-26.3-${{ matrix.name }}-logs
+          path: |
+            run/logs/
+            run/diagnostics/
+            run/crash-reports/
+            run/screenshots/
+            run/hs_err_pid*.log
+            /tmp/photonics-xorg.log
+            /tmp/photonics-xorg-startup.log
+            /tmp/photonics-glxinfo.txt
+          if-no-files-found: warn
