@@ -86,6 +86,11 @@ jobs:
           jar_file="$(find jar -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-dev.jar' | head -n 1)"
           test -n "$jar_file"
           cp "$jar_file" run/mods/
+          # Force the vanilla Vulkan backend on every leg (MC 26.3 default is
+          # OpenGL). The self-test fails if the renderer is not Vulkan, and
+          # vitrail/vanilla need Vulkan for the probe.
+          mkdir -p run
+          printf 'preferredGraphicsBackend=vulkan\n' >> run/options.txt
           # Only legs that ask for a pack get one. Installing a pack does not
           # enable it: each engine has its own selector file.
           if [ -n "${{ matrix.expect_pack }}" ]; then
