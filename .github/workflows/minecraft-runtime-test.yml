@@ -261,7 +261,7 @@ jobs:
           # verified Xorg :99 display; keep Xvfb for the IRIS legs.
           xvfb: ${{ matrix.xorg && 'false' || 'true' }}
           headlessmc-command: >-
-            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}" ${{ matrix.xorg && '-lwjgl' || '' }}
+            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}"
           cache-mc: "github"
         env:
           DISPLAY: ${{ matrix.xorg && ':99' || '' }}
