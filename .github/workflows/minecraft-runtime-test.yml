@@ -45,18 +45,22 @@ jobs:
             expect_engine: IRIS
             expect_pack: "iris"
             mods: "iris"
+            xorg: false
           - name: vitrail-vulkan
             expect_engine: VITRAIL
             expect_pack: "vitrail"
             mods: "vitrail"
+            xorg: true
           - name: vanilla-vulkan
             expect_engine: NONE
             expect_pack: ""
             mods: "none"
+            xorg: true
           - name: iris-nopack-vulkan
             expect_engine: IRIS
             expect_pack: ""
             mods: "iris"
+            xorg: false
     name: ${{ matrix.name }}
     steps:
       - name: Check out repository
@@ -253,15 +257,14 @@ jobs:
           mc-runtime-test-version: "5.1.0"
           java: "25"
           fabric-api: "none"
-          # The harness must not spin up its own Xvfb (which lacks the GLX
-          # visual vanilla/vitrail legs need). Reuse the already-verified
-          # Xorg :99 dummy display that glxinfo confirmed has llvmpipe.
-          xvfb: "false"
+          # Only the vanilla/vitrail legs need the harness to reuse the
+          # verified Xorg :99 display; keep Xvfb for the IRIS legs.
+          xvfb: ${{ matrix.xorg && 'false' || 'true' }}
           headlessmc-command: >-
             --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}"
           cache-mc: "github"
         env:
-          DISPLAY: ":99"
+          DISPLAY: ${{ matrix.xorg && ':99' || '' }}
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: "llvmpipe"
           MESA_LOADER_DRIVER_OVERRIDE: "lavapipe"
