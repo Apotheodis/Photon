@@ -268,8 +268,7 @@ jobs:
           # self-test sees a Vulkan renderer, not a silent OpenGL fallback.
           xvfb: "true"
           headlessmc-command: >-
-            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}"
-            --graphicsBackend=vulkan
+            --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}" ${{ matrix.xorg && '-g=--graphicsBackend=vulkan' || '' }}
           cache-mc: "github"
         env:
           DISPLAY: ${{ matrix.xorg && ':99' || '' }}
