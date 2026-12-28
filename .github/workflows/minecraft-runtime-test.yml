@@ -253,10 +253,18 @@ jobs:
           mc-runtime-test-version: "5.1.0"
           java: "25"
           fabric-api: "none"
-          xvfb: "true"
+          # The harness must not spin up its own Xvfb (which lacks the GLX
+          # visual vanilla/vitrail legs need). Reuse the already-verified
+          # Xorg :99 dummy display that glxinfo confirmed has llvmpipe.
+          xvfb: "false"
           headlessmc-command: >-
             --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}"
           cache-mc: "github"
+        env:
+          DISPLAY: ":99"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: "llvmpipe"
+          MESA_LOADER_DRIVER_OVERRIDE: "lavapipe"
 
       - name: Verify Photonics client runtime probe result
         if: always()
