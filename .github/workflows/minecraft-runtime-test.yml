@@ -263,8 +263,9 @@ jobs:
           mc-runtime-test-version: "5.1.0"
           java: "25"
           fabric-api: "none"
-          # Only the vanilla/vitrail legs need the harness to reuse the
-          # verified Xorg :99 display; keep Xvfb for the IRIS legs.
+          # Real Xvfb display on every leg (not xvfb:false headless, which
+          # disables rendering). options.txt forces the Vulkan backend so the
+          # self-test sees a Vulkan renderer, not a silent OpenGL fallback.
           xvfb: "true"
           headlessmc-command: >-
             --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}"
