@@ -269,6 +269,7 @@ jobs:
           xvfb: "true"
           headlessmc-command: >-
             --jvm "-Dphotonics.runtimeTest=true -Dphotonics.expectEngine=${{ matrix.expect_engine }} -Dphotonics.expectPack=${{ matrix.expect_pack }} ${{ matrix.name == 'smoke' && '-Dphotonics.smoke=true' || '' }}"
+            --graphicsBackend=vulkan
           cache-mc: "github"
         env:
           DISPLAY: ${{ matrix.xorg && ':99' || '' }}
